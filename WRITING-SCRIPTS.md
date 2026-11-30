@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.49.0
+├── gradle.properties      <- projectxApiVersion=1.50.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -157,6 +157,7 @@ the same way:
 | `DialogueKt`, `ExtraActionKt`, `PerksKt`, `SerenSpiritsKt`, `TimeSpritesKt` | `continueDialogue`, `clickExtraAction`, `hasPerk`, `findSerenSpirit`, `findTimeSprite` |
 | `LoggingKt`, `ClientScriptsKt`, `BanksKt`, `KeyboardKt` | `log`, `runClientScript`, `bankInventoryOption`, `canTypeText` |
 | `NpcScanKt`, `LootKt`, `MagicNotepaperKt` | `attackableNpcNamesNearby`, `wantedGroundItems`, `hasRoomFor`, `getCanBeNoted(item)` |
+| `Shop` (static members), `ShopAmount` | `Shop.isOpen()`, `Shop.stockOf(itemId)`, `Shop.getStock()`, `Shop.showSellTab()`, `ShopAmount.ALL` |
 
 Outside `script.api`: `com.projectx.game.interfaces.ActionBarKt` (`getActionbarSlots`),
 `com.projectx.util.UtilsKt` (`gaussian`, `getXpForLevel`, `formatElapsedTime`) and
@@ -477,6 +478,7 @@ public Wait onLoop() {
 | `fillOreBox` | `Wait.fillOreBox` |
 | `takeLootOnce`, `noteWithMagicNotepaper` | `Wait.takeLootOnce(x, y, plane, radius, everything, name -> ..., ok -> ...)`, `Wait.noteWithMagicNotepaper(item, ok -> ...)` |
 | `dropItems` | `Wait.dropItems` (a `Predicate<Item>`) |
+| `openShop`, `buyFromShop`, `sellToShop` | `Wait.openShop(npcName, ok -> ...)`, `Wait.buyFromShop(itemId, ShopAmount.ALL, ok -> ...)`, `Wait.sellToShop(itemId, ShopAmount.FIVE_HUNDRED, ok -> ...)` (by item id or name) |
 | `geOpen`, `geBuy`, `geBuyAtGuidePrice`, `geSell`, `geAbort`, `geCollectAll`, `awaitGrandExchangePrices` | `Wait.` + the same names; `Wait.geBuyInSlot` / `geBuyAtGuidePriceInSlot` / `geSellInSlot` to pick the slot |
 | `webWalkToObject` | `Wait.webWalkToObject(obj, onResult, useLodestones)` |
 
@@ -1180,6 +1182,41 @@ block the game. In Java, return `Wait.awaitGrandExchangePrices()` or poll
 
 The exchange state is read on the Windows client; on other platforms
 `GrandExchange.isSupported` is false and every slot reads as empty.
+
+### Shops
+
+A shop window has a Buy tab listing the shop's stock and a Sell tab listing your
+backpack. Both trade straight from a row's right-click options with no
+confirmation, and the helpers switch tabs for you. From Java, `Shop`'s members
+are static: `Shop.isOpen()`, `Shop.stockOf(1444)`.
+
+| Call | What it gives you |
+|---|---|
+| `Shop.isOpen` | Whether a shop window is open |
+| `Shop.stock` | The open shop's stock as an inventory; sold-out items stay listed with amount 0 |
+| `Shop.stockOf(itemId)` / `stockOf(name)` | How many the open shop has |
+| `Shop.isBuyTabShowing`, `isSellTabShowing`, `showBuyTab()`, `showSellTab()` | Which tab is up, and switching it |
+
+Actions wait for the outcome and return whether it happened:
+
+| Kotlin | Does |
+|---|---|
+| `openShop(npcName)` | Trades with the nearest NPC of that name, across a counter too; true once the window is open |
+| `buyFromShop(itemId, amount)` | Buys from the stock; true once the backpack holds more |
+| `sellToShop(itemId, amount)` | Sells from the backpack; true once it holds fewer |
+
+`amount` is a `ShopAmount`: `ONE`, `FIVE`, `TEN`, `FIFTY`, `FIVE_HUNDRED` or
+`ALL`. The Buy tab offers 1, 5, 10 and All, where All buys as many as the
+backpack has room for; the Sell tab offers all six. Both also take an item name.
+Selling a noted item puts unnoted copies into the stock, so selling noted items
+and buying them back unnoted works as a bank-free restock:
+
+```kotlin
+if (openShop("Magestix")) {
+    if (Shop.stockOf(1444) == 0) sellToShop(1445, ShopAmount.FIVE_HUNDRED)   // noted water talismans
+    buyFromShop(1444, ShopAmount.ALL)
+}
+```
 
 ### Combat and bossing
 
