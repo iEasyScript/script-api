@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.48.0
+├── gradle.properties      <- projectxApiVersion=1.49.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -492,6 +492,7 @@ compiles to a name Java cannot call. Every such call has a coordinate form:
 |---|---|
 | `thing.tile` | `thing.getTileX()`, `getTileY()`, `getPlane()` on NPCs, players, scene objects, ground items, lodestones, `TileArea` and the `ManualGroundItem` event; `getCenterX()`, `getCenterY()`, `getPlane()` on `DangerZone` |
 | `walkTo(tile, minimap)`, `dive(tile)` | `walkToTile(x, y[, plane][, minimap])`, `diveToTile(x, y[, plane])` |
+| `throwBombAt(bomb, tile)`, `throwStickyBomb(tile)`, `item.useOn(tile)` | `HerbBombsKt.throwBombAt(bomb, x, y, plane)`, `HerbBombsKt.throwStickyBomb(x, y, plane)`, `item.useOnTile(x, y, plane)` |
 | `faceTile(tile)`, `surgeToward(tile)` | `Wait.faceTile(x, y)`, `Wait.surgeToward(x, y)` |
 | `InstanceAnchor(tile)`, `anchor.tile`, `anchor.tile(dx, dy)`, `anchor.contains(tile, ...)` | `new InstanceAnchor(x, y, plane)`, `getX()`, `getY()`, `getPlane()`, `worldX(dx)`, `worldY(dy)`, `contains(x, y, ...)` |
 | `findClosestObjectToTile(tile, ...)` and `findClosestReachableObjectToTile`, `findClosestObjectToTileWithOption` | the same names with `(x, y, plane, ...)` |
@@ -1368,6 +1369,36 @@ walkTo(anchor.tile(9, -21), false)
 ```
 
 Offsets are plain translations, so an anchor assumes the arena is not rotated.
+
+**Throwing bombs.** The Herblore combat bombs, `HerbBomb.VULNERABILITY`,
+`HerbBomb.POISON` and `HerbBomb.STICKY`, are thrown two ways:
+
+| Kotlin | Java | What it does |
+|---|---|---|
+| `throwBomb(bomb)` | `HerbBombsKt.throwBomb(bomb)` | The bomb's Throw option, which hits the NPC you are fighting. Does nothing without a combat target |
+| `throwBombAt(bomb, tile)` | `HerbBombsKt.throwBombAt(bomb, x, y, plane)` | Use on the bomb, then a click on the tile, the way a player throws one at the ground |
+| `throwStickyBomb(tile)` / `throwStickyBomb()` | `HerbBombsKt.throwStickyBomb(x, y, plane)` / `HerbBombsKt.throwStickyBomb()` | A Sticky bomb at a tile, binding enemies in its area, or at your target |
+| `bomb.count`, `bomb.itemId` | `bomb.getCount()`, `bomb.getItemId()` | How many the backpack holds, and the bomb's item id |
+| `item.useOn(tile)` | `item.useOnTile(x, y, plane)` | Any item used on the ground at a tile |
+
+Each returns whether the clicks went out: false when no bomb is in the backpack,
+or when the tile is on another floor or more than 20 tiles away. Wait on the
+bomb's count dropping to know it was thrown. Improved-recipe bombs are made as
+the plain bomb, so these cover every recipe level.
+
+Tiles are absolute, so a tile inside an instance works just the same. Measure it
+from an anchor:
+
+```kotlin
+val before = HerbBomb.STICKY.count
+if (throwStickyBomb(anchor.tile(4, -12))) delayUntil(1200) { HerbBomb.STICKY.count < before }
+```
+
+```java
+int before = HerbBomb.STICKY.getCount();
+if (HerbBombsKt.throwStickyBomb(anchor.worldX(4), anchor.worldY(-12), anchor.getPlane()))
+    return Wait.until(() -> HerbBomb.STICKY.getCount() < before, 1200);
+```
 
 **Aiming Surge.** Surge and Escape fly the way the player faces.
 `faceTile(x, y)` steps one tile toward a point, along the nearest of the eight
