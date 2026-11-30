@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.47.0
+├── gradle.properties      <- projectxApiVersion=1.48.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -339,6 +339,87 @@ return Wait.sequence(
     () -> Wait.ms(300, 100));
 ```
 
+### Stopping safely when store access ends
+
+When a player's access to a store script ends while it runs, the engine stops
+it. By default that happens within a minute, wherever the script is. A script
+in the middle of something that must not be cut short, such as a boss fight,
+can say when stopping is safe with `stopOnlyWhen`. The engine then waits for
+that moment, for at most 15 minutes, before stopping it:
+
+```kotlin
+override fun onStart() {
+    stopOnlyWhen { !inFight }
+}
+```
+
+```java
+@Override
+public void onStart() {
+    StopGuardKt.stopOnlyWhen(this, () -> !inFight);
+}
+```
+
+The check is asked on the game thread, so it may read game state. A check that
+throws counts as safe. It only delays a stop for lapsed access: the Stop button,
+`stop()` and the script ending itself all work as before, and a script whose
+access has ended still can't be started again.
+
+### Porting a blocking script: BlockingScript
+
+Scripts from clients such as BotWithUs are written the blocking way: the loop
+runs, sleeps, and runs again. `BlockingScript` lets them keep that shape instead
+of being rewritten into coroutines or `Wait`s. Override `onLoop()` and pause it
+with `sleep` and `sleepUntil`:
+
+```java
+public class Miner extends BlockingScript {
+    @Override
+    public void onLoop() {
+        if (getInventory().isFull()) {
+            if (await(Wait.openNearestBank())) depositAllInventory();
+            sleepUntil(3000, () -> !getInventory().isFull());
+            return;
+        }
+        interactClosestObject("Mine");
+        sleep(600, 150);
+    }
+}
+```
+
+```kotlin
+class Miner : BlockingScript() {
+    override fun onLoop() {
+        if (inventory.isFull) {
+            if (awaitSuspend { openNearestBank() }) depositAllInventory()
+            sleepUntil(3000) { !inventory.isFull }
+            return
+        }
+        interactClosestObject("Mine")
+        sleep(600, 150)
+    }
+}
+```
+
+| Call | What it does |
+|---|---|
+| `sleep(ms)` | Pauses for `ms` milliseconds |
+| `sleep(mean, variance)` | Pauses for a gaussian-random time around `mean` |
+| `sleepUntil(timeoutMs, condition)` | Pauses until `condition` holds; false if the time ran out first |
+| `await(wait)` | Carries out any `Wait` helper, such as `Wait.webWalk(...)` or `Wait.openNearestBank()`, and returns once it is done |
+| `awaitSuspend { ... }` (Kotlin) | Runs any suspending helper, such as `webWalk(...)`, and returns its result |
+
+Calls that wait - walking, banking and the rest - go through `await` or
+`awaitSuspend`; everything else is called directly, as in any script.
+
+The body does not get a thread of its own. It runs on the game thread like every
+other script, paused at each sleep and picked up on a later tick, so it can read
+the game and act with no risk of reading memory the game is changing, and the
+game never waits on it. Two rules follow: sleep only from `onLoop()` and what it
+calls, not from `onStart()`, and never while holding a lock. A stopped script is
+simply not resumed. Blocking scripts need a client started by launcher 1.43.0 or
+newer; on an older one they say so and stop.
+
 ### Every Kotlin helper that waits has a Wait
 
 Kotlin helpers that wait are `suspend` functions, which Java cannot call. Each
@@ -508,6 +589,17 @@ Use these instead of writing your own:
 
 If a script of yours needs a general helper that is not here, ask for it in
 the API rather than keeping a private copy.
+
+### Opening a bank
+
+`openNearestBank(bankPin)` opens the bank you can reach: a chest or booth you can
+walk to, or a banker behind a counter up to 15 tiles away, which it walks up to
+and banks with across the counter, as at the Grand Exchange or Prifddinas. Only
+when there is none does it travel to the nearest bank it knows. It types
+`bankPin` when the bank asks; with no PIN it waits for the player to type it,
+and if nobody does it returns false rather than trying another bank, which would
+only ask again. Pass the PIN from a `StringConfigItem` setting, as the store's
+scripts do.
 
 ### Banking any amount, from any tab
 
@@ -1664,6 +1756,51 @@ Java cannot import `ImGuiTexture`: its package, `com.projectx.ui.backend.native`
 has `native` in its name, which Java reserves. Get a texture with
 `graphicTexture(id)` or `textureFromPath(path)` and hold it in a `var` local,
 then pass it to `image`, `iconButton` or `imageButton`.
+
+### Marking tiles in the world
+
+Inside `backgroundDrawList` (Kotlin `ImGuiDsl.backgroundDrawList { }`, Java
+`backgroundDrawList(draw -> ...)`) the draw scope marks places in the game world.
+Each call works out the height of the ground itself, so a marker sits on the
+floor wherever it is: on the surface, on a raised platform or in an instance.
+
+| Kotlin | Java | What it draws |
+|---|---|---|
+| `tile(tile, colour)` | `draw.tile(x, y, plane, colour)` | One tile, outlined and lightly filled |
+| `tileArea(tile, size, colour)` | `draw.tileArea(x, y, plane, size, colour)` | A `size` x `size` footprint from its south-west tile, such as a big NPC |
+| `textOnTile(tile, colour, text)` | `draw.textOnTile(x, y, plane, colour, text)` | Text just above a tile |
+
+**The third argument of Kotlin's `tile(tile, colour, …)` is a height, not a line
+width.** It is the ground height in the game's own units (512 to a tile), and it
+replaces the height the engine would work out. Leave it out. Pass it only when
+you already hold the exact height, such as an NPC's own, to put a marker under
+something that stands above the floor. A small number like `2f` pins the marker
+near sea level, so on a raised floor or in an instance it is drawn below the
+floor. Outlines are always 2 pixels wide; there is no thickness to set.
+
+```kotlin
+override fun render() {
+    ImGuiDsl.backgroundDrawList {
+        dodgeTile?.let { tile(it, ImGuiColors.RED) }
+        for (marker in markers) {
+            tile(marker.tile, ImGuiColors.YELLOW)
+            textOnTile(marker.tile, ImGuiColors.YELLOW, marker.id.toString())
+        }
+    }
+}
+```
+
+```java
+@Override
+public void render() {
+    backgroundDrawList(draw -> {
+        for (Marker marker : markers) {
+            draw.tile(marker.x, marker.y, marker.plane, ImGuiColors.INSTANCE.getYELLOW());
+            draw.textOnTile(marker.x, marker.y, marker.plane, ImGuiColors.INSTANCE.getYELLOW(), String.valueOf(marker.id));
+        }
+    });
+}
+```
 
 ### Panels drawn with Compose (Kotlin)
 
