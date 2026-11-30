@@ -367,9 +367,9 @@ access has ended still can't be started again.
 
 ### Porting a blocking script: BlockingScript
 
-Scripts from clients such as BotWithUs are written the blocking way: the loop
-runs, sleeps, and runs again. `BlockingScript` lets them keep that shape instead
-of being rewritten into coroutines or `Wait`s. Override `onLoop()` and pause it
+Some scripts are written the blocking way: the loop runs, sleeps, and runs
+again. `BlockingScript` lets them keep that shape instead of being rewritten into
+coroutines or `Wait`s. Override `onLoop()` and pause it
 with `sleep` and `sleepUntil`:
 
 ```java
