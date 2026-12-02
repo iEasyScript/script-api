@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.50.1
+├── gradle.properties      <- projectxApiVersion=1.51.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -1215,6 +1215,48 @@ and buying them back unnoted works as a bank-free restock:
 if (openShop("Magestix")) {
     if (Shop.stockOf(1444) == 0) sellToShop(1445, ShopAmount.FIVE_HUNDRED)   // noted water talismans
     buyFromShop(1444, ShopAmount.ALL)
+}
+```
+
+### The Adventure Guide
+
+`AdventureGuide` reads the guide straight from the game cache: the Hero's
+Journey, its 12 tiers, every path and every node, with names, descriptions and
+where each node happens. Tier completion comes from the server's own record,
+and each node says whether you have done it. From Java the members are static:
+`AdventureGuide.getTiers()`, `AdventureGuide.node("Smelt a Bronze Bar")`.
+
+| Call | What it gives you |
+|---|---|
+| `AdventureGuide.tiers`, `tier(number)`, `currentTier` | The tiers in order; `currentTier` is the first whose golden path is not done |
+| `AdventureGuide.paths`, `path(name)`, `nodes`, `node(name)` | Every path and node, found by the name the guide shows |
+| `AdventureGuide.trackedNode` | The node tracked on the HUD, or null |
+| `AdventureGuide.isOpen`, `selectedTier`, `selectedNode` | The journey window and what it shows |
+| `tier.isGoldenPathComplete`, `tier.isComplete` | The tier's golden path done / every node done |
+| `tier.nodes`, `tier.goldenPath` | Its nodes as laid out (`column`, `row`, `goldenPath`) / just the golden path |
+| `node.status`, `node.isComplete` | `COMPLETE`, `INCOMPLETE` or `UNKNOWN` |
+| `node.location`, `node.achievement`, `node.quest`, `node.path` | Where it happens, the achievement or quest behind it, the path it opens |
+
+A node is checked from what its row names: a quest, a skill level, total level,
+a number of skills at a level, a var reaching a value, or an achievement whose
+requirements are vars, levels and quests. A boss kill or a drop the engine
+cannot check yet reports `UNKNOWN` rather than a guess.
+
+Opening and clicking the window wait for the outcome and return whether it
+happened:
+
+| Kotlin | Java | Does |
+|---|---|---|
+| `openAdventureGuide()` | `Wait.openAdventureGuide(ok -> ...)` | Opens the journey window from the achievement tracker or the classic minimap |
+| `selectAdventureTier(tier)` | `Wait.selectAdventureTier(tier, ok -> ...)` | Shows that tier, opening the window first |
+| `selectAdventureNode(node)` | `Wait.selectAdventureNode(node, ok -> ...)` | Picks the node, switching to its tier first |
+| `closeAdventureGuide()` | `Wait.closeAdventureGuide(ok -> ...)` | Closes the window |
+
+```kotlin
+val next = AdventureGuide.currentTier?.goldenPath?.firstOrNull { it.status == AdventureNodeStatus.INCOMPLETE }
+if (next != null) {
+    println("Next step: ${next.name} at ${next.location}")
+    selectAdventureNode(next)
 }
 ```
 
