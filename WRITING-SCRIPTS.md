@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.51.0
+├── gradle.properties      <- projectxApiVersion=1.52.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -157,6 +157,7 @@ the same way:
 | `DialogueKt`, `ExtraActionKt`, `PerksKt`, `SerenSpiritsKt`, `TimeSpritesKt` | `continueDialogue`, `clickExtraAction`, `hasPerk`, `findSerenSpirit`, `findTimeSprite` |
 | `LoggingKt`, `ClientScriptsKt`, `BanksKt`, `KeyboardKt` | `log`, `runClientScript`, `bankInventoryOption`, `canTypeText` |
 | `NpcScanKt`, `LootKt`, `MagicNotepaperKt` | `attackableNpcNamesNearby`, `wantedGroundItems`, `hasRoomFor`, `getCanBeNoted(item)` |
+| `ScriptDataKt`, `ScriptNotificationsKt` | `saveData`, `loadData(this, name, Type.class)`, `deleteData`, `getDataDirectory`, `sendNotification` |
 | `Shop` (static members), `ShopAmount` | `Shop.isOpen()`, `Shop.stockOf(itemId)`, `Shop.getStock()`, `Shop.showSellTab()`, `ShopAmount.ALL` |
 
 Outside `script.api`: `com.projectx.game.interfaces.ActionBarKt` (`getActionbarSlots`),
@@ -293,6 +294,79 @@ log("Banking at ${bank.name}")
 
 If your script already has a `log` of its own, it keeps winning — yours is a
 member, this is an extension — so nothing you have written has to change.
+
+### Notifying the player
+
+`sendNotification("...")` tells the player something worth leaving the game for:
+a rare drop, a stop, a death. It goes wherever they asked for notifications in
+the overlay's Settings (their Discord webhook, the system tray, a sound), titled
+with your script's name. You never handle a webhook URL yourself.
+
+```kotlin
+import com.projectx.script.api.sendNotification
+
+if (drop.name == "Dragon pickaxe") sendNotification("Dragon pickaxe dropped!")
+sendNotification("Stopped", "Out of food")
+```
+
+```java
+import com.projectx.script.api.ScriptNotificationsKt;
+
+ScriptNotificationsKt.sendNotification(this, "Dragon pickaxe dropped!");
+ScriptNotificationsKt.sendNotification(this, "Stopped", "Out of food");
+```
+
+It returns `false` when the player has every channel turned off, or when it was
+held back: the same message again within five minutes, or more than six from one
+script in a minute. That keeps a mistake in a loop from flooding someone's
+phone, but notify on events, never on every pass of the loop.
+
+### Saving data between runs
+
+Settings are for what the user chooses. For what your script learns or counts
+(totals across runs, spots it found, a route it worked out), save an object as
+JSON in the script's own folder, `~/.projectx/script-data/<script class>/`:
+
+```kotlin
+import com.projectx.script.api.loadData
+import com.projectx.script.api.saveData
+
+data class Tally(val kills: Int = 0, val bestDrop: String = "")
+
+var tally = loadData<Tally>("tally") ?: Tally()
+tally = tally.copy(kills = tally.kills + 1)
+saveData("tally", tally)
+```
+
+```java
+import com.projectx.script.api.ScriptDataKt;
+
+public static class Tally { public int kills; public String bestDrop = ""; }
+
+Tally tally = ScriptDataKt.loadData(this, "tally", Tally.class);
+if (tally == null) tally = new Tally();
+tally.kills++;
+ScriptDataKt.saveData(this, "tally", tally);
+```
+
+- `loadData` returns `null` when nothing was saved yet, or the file is not valid
+  JSON for the class.
+- **Give every property of a Kotlin class a default value.** Fields missing from
+  an older file then keep their defaults. Without defaults the class is built
+  without running its constructor, and missing fields come back `null` even
+  when their type says they can't be.
+- Load into a class, not a bare `List` or `Map`: a class keeps the types of
+  what it holds, and a bare collection loaded by class does not.
+- Each save writes the whole file and then swaps it in, so a crash mid-save
+  never leaves half a file. Saving does disk work, so save when something
+  changes, not every tick.
+- Names may use letters, digits, `.`, `_` and `-`; anything else throws.
+- `deleteData(name)` removes a file, and `dataDirectory` is the folder itself,
+  for files of your own.
+
+The JSON is written by Gson, which the engine carries. To use Gson directly for
+your own formats, add `compileOnly("com.google.code.gson:gson:2.11.0")`; don't
+bundle it in your jar.
 
 ### Reacting to danger mid-wait: shouldInterrupt
 
@@ -687,8 +761,7 @@ client shares, so a route comes back in milliseconds. It plans Surge and Dive in
 the route and varies routes from player to player. The map it plans on holds the
 links we measured as well as upstream's. Walking needs it running: with no
 launcher-run planner, a walk ends with `NO_PATH` and a message saying to start the
-launcher. `WebWalker.useHostedPlanner` is kept so existing scripts load, and does
-nothing.
+launcher.
 
 While walking it reads the live map: doors that already stand open are walked
 through, shut ones are opened from a few steps away, a locked door is routed
@@ -853,10 +926,9 @@ plane is per step:
 | `size`, `lastIndex` | How many steps |
 | `getX(i)`, `getY(i)`, `getPlane(i)` | The tile of step `i` |
 | `tile(i)`, `tiles` | The same as a `Tile` |
-| `crossesDoor(i)` | Step `i` passes a door found in the cache |
-| `linkAt(i)` | The `WebLink` taken to reach step `i`, or null when it was walked |
-| `nextDoor(from)`, `nextLink(from)` | The next of each at or after `from`, or -1 |
-| `changesPlane`, `linkCount`, `doorCount` | What the route needed |
+| `linkAt(i)` | The `WebLink` taken to reach step `i`, or null when it was walked. Doors are links too |
+| `nextLink(from)` | The next step at or after `from` reached by a link, or -1 |
+| `changesPlane`, `linkCount` | What the route needed |
 
 Java scripts use `WebWalker.findPathAsync(startX, startY, destX, destY, plane)`,
 which completes with the same result. Never call the blocking
