@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.52.0
+├── gradle.properties      <- projectxApiVersion=1.53.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -701,6 +701,36 @@ tab is found. Java uses `Wait.` with the same names.
 ```kotlin
 if (!withdrawBankAmount("Lobster", 18)) log("No lobsters")
 loadBankPresetPaged(12)
+```
+
+### Rune pouches and the nexus
+
+`RunePouch` reads the runes inside every rune pouch: small, large, grasping,
+Nature's and each colour of them. Each pouch keeps its runes on itself, so two
+pouches in the backpack are read apart. The Necromancy nexus keeps its runes in
+an inventory of its own; `nexus()` is empty until the game has sent it.
+
+| Kotlin | What it does |
+|---|---|
+| `RunePouch.contents(item)`, `item.pouchRunes()` | The runes in one pouch as `PouchRune(id, amount)`, with `name`; empty when it is not a pouch |
+| `RunePouch.size(item)`, `RunePouch.isPouch(item)` | How many kinds of rune the pouch holds (2, 3 or 4), 0 when it is not one |
+| `RunePouch.pouches()` | Every rune pouch in the backpack |
+| `RunePouch.carried()` | The runes in all the backpack's pouches together, one entry per rune |
+| `RunePouch.count(runeId)`, `RunePouch.count("Fire rune")` | How many of one rune the backpack's pouches hold |
+| `RunePouch.nexus()`, `RunePouch.nexusCount(runeId)` | The Necromancy runes in the nexus |
+
+None of them wait. Java calls the same names on `RunePouch`, and the extension
+as `RunePouchKt.pouchRunes(item)`.
+
+```kotlin
+if (RunePouch.count("Nature rune") < 100) log("Low on natures")
+for (pouch in RunePouch.pouches()) pouch.pouchRunes().forEach { log("${it.name} x${it.amount}") }
+```
+
+```java
+int natures = RunePouch.count("Nature rune");
+for (Item pouch : RunePouch.pouches())
+    for (PouchRune rune : RunePouch.contents(pouch)) LoggingKt.log(this, rune.getName() + " x" + rune.getAmount());
 ```
 
 ### Seren spirits
@@ -2132,6 +2162,11 @@ store's copy. It still runs only once your account has the script on the store.
 
 Over MCP, `start_script` takes `"Name (local)"` or `"Name (store)"` to pick a
 copy; a bare name prefers your local build.
+
+To find the ids a script needs, turn on **Settings > Hover details** in the
+overlay and hold CTRL over an interface, item, NPC, ground item or object. A
+card shows its ids, gameval names, actions and tile, and a rune pouch in the
+backpack lists its runes. Press C while holding CTRL to copy the card.
 
 While iterating, rebuild and hot-reload rather than restarting the client.
 
