@@ -55,6 +55,12 @@ dependencies {
 `compileOnly` is deliberate. The engine already has these classes loaded, so
 bundling them into your script jar would shadow the running engine.
 
+The engine also carries Gson. Scripts save their own data as JSON with
+`saveData` / `loadData` and tell the player about events with
+`sendNotification`, so neither needs a library of your own. To use Gson
+directly, add `compileOnly("com.google.code.gson:gson:2.11.0")` and leave it
+out of your jar the same way.
+
 The `ivy(...)` line is what gets you the API's source. Every release ships a
 `-sources` jar beside each jar, and that descriptor is how Gradle finds it:
 ctrl+click a call in your script and the IDE opens the API's own Kotlin,
@@ -74,9 +80,6 @@ folder to a script running in the client.
 [script-template](https://github.com/iEasyScript/script-template) is a working
 project wired up exactly this way, with an example script in each language. Clone
 it, open it in IntelliJ, and you have a build that compiles.
-
-[community-scripts](https://github.com/iEasyScript/community-scripts) is the
-shared collection, if you would rather contribute than publish your own.
 
 [SHARING-SCRIPTS.md](SHARING-SCRIPTS.md) explains handing out or selling your
 script as a jar: how people install it, how to build one that works on their PC,

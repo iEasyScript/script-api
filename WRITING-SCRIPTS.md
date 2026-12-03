@@ -160,9 +160,10 @@ the same way:
 | `ScriptDataKt`, `ScriptNotificationsKt` | `saveData`, `loadData(this, name, Type.class)`, `deleteData`, `getDataDirectory`, `sendNotification` |
 | `Shop` (static members), `ShopAmount` | `Shop.isOpen()`, `Shop.stockOf(itemId)`, `Shop.getStock()`, `Shop.showSellTab()`, `ShopAmount.ALL` |
 
-Outside `script.api`: `com.projectx.game.interfaces.ActionBarKt` (`getActionbarSlots`),
-`com.projectx.util.UtilsKt` (`gaussian`, `getXpForLevel`, `formatElapsedTime`) and
-`com.projectx.util.NotificationsKt` (`showNotification`).
+Outside `script.api`: `com.projectx.game.interfaces.ActionBarKt` (`getActionbarSlots`) and
+`com.projectx.util.UtilsKt` (`gaussian`, `getXpForLevel`, `formatElapsedTime`). To notify the
+player, use `ScriptNotificationsKt.sendNotification` (see [Notifying the player](#notifying-the-player)),
+which titles the message with your script's name and keeps a loop from flooding them.
 
 `onStart()`, `onStop()`, `onEvent()`, `render()` and `shouldInterrupt()` are
 optional overrides in both languages.
