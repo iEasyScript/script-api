@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.55.0
+├── gradle.properties      <- projectxApiVersion=1.56.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -149,6 +149,7 @@ the same way:
 | `import static com.projectx.script.api.….*;` | What it holds |
 |---|---|
 | `AbilitiesKt` | `abilityReady`, `abilityOnCooldown`, `abilityCooldownTicks`, `castAbility`, `effectActive`, `effectStacks`, `activeEffects` |
+| `BuffBarsKt` | `buffBarIcon`, `debuffBarIcon`, `hasBuffIcon`, `hasDebuffIcon`, `buffBarIcons`, `debuffBarIcons` |
 | `EquipmentKt` | `isEquipped`, `equipmentItem`, `equipmentClick` |
 | `SummoningKt` | `getFamiliarSummoned`, `getFamiliarTimeMins`, `getFamiliarScrolls`, `familiarAttack`, `familiarStoreScrolls`, `getBobStorage` |
 | `MiningKt` | `getMiningStaminaBar`, `findRockertunity`, `hasOreBox`, `oreBoxCount`, `emptyOreBoxIntoBank` |
@@ -266,10 +267,31 @@ pass later. Anything that has to react at once - a floor marker landing under
 you, a boss's animation - either keeps the default or uses `shouldInterrupt()`
 below, which is polled while your script waits whatever the pace.
 
-`onTickLoop()` runs once per server tick on the game thread, even while your
-loop is waiting. Use it to watch, never to wait or click. In a state machine the
-current state gets it too: `stateTickLoop()` in Kotlin, `onTickLoop(script)` on
-a `JavaState`; an override of the script's own `onTickLoop` must call super.
+`onTickLoop()` runs once per server tick on the game thread, on the first frame
+after the tick lands, even while your loop is waiting (a `BlockingScript`'s
+`sleep` and `sleepUntil` included). Never wait in it. It may act: a single click
+that does not wait, such as recasting a buff, drinking a potion or renewing a
+familiar, goes out straight away and is not held back by `ActionPacer`. Gate each
+one on the game state that says it is due, so it fires once and not again on the
+next tick:
+
+```kotlin
+override fun onTickLoop() {
+    if (varps.getVarBit(WEAPON_POISON_VARBIT) == 0) inventory.getItem("Weapon poison++ (4)")?.click("Apply")
+}
+```
+
+```java
+@Override
+public void onTickLoop() {
+    Item poison = getInventory().getItem("Weapon poison++ (4)");
+    if (getVarps().getVarBit(WEAPON_POISON_VARBIT) == 0 && poison != null) poison.click("Apply");
+}
+```
+
+In a state machine the current state gets it too: `stateTickLoop()` in Kotlin,
+`onTickLoop(script)` on a `JavaState`; an override of the script's own
+`onTickLoop` must call super.
 
 `ServerTick` lines work up against the game's clock: `ServerTick.millisIntoTick`
 is how far into the current 600 ms tick (`ServerTick.TICK_MILLIS`) you are,
@@ -487,6 +509,11 @@ class Miner : BlockingScript() {
 
 Calls that wait - walking, banking and the rest - go through `await` or
 `awaitSuspend`; everything else is called directly, as in any script.
+
+Passes are paced like any script's: call `setLoopOnServerTick()` from `onStart()`
+and each `onLoop()` pass starts on the first frame after a server tick, or
+`setLoop(ms)` for a pause of your own (40 ms by default). `onTickLoop()` still
+runs every tick while a pass sleeps, so per-tick housekeeping can live there.
 
 The body does not get a thread of its own. It runs on the game thread like every
 other script, paused at each sleep and picked up on a later tick, so it can read
@@ -818,6 +845,19 @@ answers as above, and `lastTeleportAt` is when the last teleport landed.
 of a door, fence or gate, closes that side of a tile, whatever stands next to
 it. It reads the live map, falling back to cache collision, and answers false
 for a diagonal.
+
+`tileFlags(x, y, plane)` (or `tileFlags(tile)` in Kotlin) is the map's settings
+byte for a tile: 0x1 clipped, 0x2 objects lowered, 0x4 under a roof, 0x8 forced
+to the bottom floor, 0x10 roof; `RenderFlag` in `world.gregs.voidps.map` names
+them. Inside an instance it reads the map square the instance was built from,
+turned the way the instance places it, so a script can skip tiles a boss arena
+marks the same way it would in the open world:
+
+```kotlin
+val landing = candidateTiles.firstOrNull { tileFlags(it) and 0x2 == 0 }
+```
+
+From Java: `(tileFlags(x, y, plane) & 0x2) == 0`.
 
 Java returns it as a wait. Pass a callback to find out how it ended:
 
@@ -1244,6 +1284,27 @@ appears, both are an estimate that can be up to a few frames early; from the nex
 frame they are exact. These two are available on
 Windows clients; on Linux they throw until that build is mapped.
 
+A projectile also says where it is going. `destination` is the tile it lands
+on, fixed when it is fired: the ground tile it was aimed at, or where its
+locked-on target stood then. It is in the same world coordinates as
+`localPlayer.tile`, inside instances too, and null when the projectile holds no
+target. `origin` is the tile it was fired from, and `destinationFineX`/`Y` and
+`originFineX`/`Y` give the exact points in fine units (512 to a tile).
+`landsOn(x, y)` checks a tile:
+
+```kotlin
+val skullOnMe = projectiles.any { it.id == DEATH_SKULLS && it.destination == localPlayer.tile }
+```
+
+```java
+boolean skullOnMe = false;
+for (Projectile p : getProjectiles()) {
+    if (p.getId() == DEATH_SKULLS && p.landsOn(me.getTileX(), me.getTileY())) skullOnMe = true;
+}
+```
+
+These are Windows-only for now too.
+
 Every high-level call (walking, interacting, clicking a component) ends in one of
 the client's menu actions. When you need the action itself, `DoActionOpcode` fires
 it with its three raw parameters:
@@ -1255,6 +1316,29 @@ DoActionOpcode.WALK.fire(0, 3200, 3200)               // walk to a tile
 
 From Java: `DoActionOpcode.NPC_2.fire(npc.getServerIndex(), 0, 0)`. Prefer the
 high-level calls where they exist, since they check that the target is there first.
+
+The other way round, every menu entry the player clicks by hand arrives in
+`onEvent` as a `ManualDoAction`. It has the action's `opcode` and its `target`
+(an `NPC`, a scene object, a `Tile` for a walk, an `IFSlot` for a component or
+dialogue, a `ManualGroundItem` or a `ManualItemTarget`). `option` is the menu
+text as the game shows it ("Rub", "Climb-up", "Continue"), and `op` is the
+interface op sent with a component or dialogue click, -1 for anything else.
+Use it to record a route or learn which option a player picks:
+
+```kotlin
+override fun onEvent(event: Event) {
+    if (event is ManualDoAction && event.target is IFSlot) log("${event.option} -> op ${event.op}")
+}
+```
+
+```java
+@Override
+public void onEvent(Event event) {
+    if (event instanceof ManualDoAction click && click.getTarget() instanceof IFSlot) {
+        LoggingKt.log(this, click.getOption() + " -> op " + click.getOp());
+    }
+}
+```
 
 The game cache's own definitions are public too, through `Cache` in
 `world.gregs.voidps.cache`:
@@ -1465,10 +1549,30 @@ non-breaking spaces and the underscores struct names use do not matter, so
 | `effectStacks(name)` / `effectTimeRemainingMs(name)` | Its stacks, and the time left on it; 0 when it is not up |
 | `effectNamed("Necrosis")` / `effectWithId(id)` | The buff or debuff itself: `active()`, `stacks()`, `timeRemainingMs()`, `activeOnOpponent()` |
 | `activeEffects()` | Every buff and debuff on the bar right now |
+| `hasBuffIcon(graphicId)` / `hasDebuffIcon(graphicId)` | Whether the buff or debuff bar shows an icon drawn with that graphic, whatever put it there |
+| `buffBarIcon(graphicId)` / `debuffBarIcon(graphicId)` | That icon: `text` (the timer or stack count drawn over it, such as "38m" or "12"), `graphicId` and the `icon` component; null when it is not shown |
+| `buffBarIcons()` / `debuffBarIcons()` | Every icon on each bar right now |
 | `equipFromInventory(name)` | Wields, wears or equips an inventory item |
 
 Prayers and curses on the action bar are cast the same way:
 `castAbility("Soul Split")`.
+
+The bar icon calls read the bars themselves, so they work for icons a boss or
+an item puts up that no `Effect` describes. The graphic id is the icon's
+`graphic` gameval; Java imports them from `BuffBarsKt`:
+
+```kotlin
+val darkness = hasBuffIcon(30122)
+val vengeanceCooldown = debuffBarIcon(14423)?.text   // "12", or null when it is ready
+```
+
+```java
+boolean darkness = BuffBarsKt.hasBuffIcon(30122);
+BarIcon cooldown = BuffBarsKt.debuffBarIcon(14423);
+String left = cooldown == null ? null : cooldown.getText();
+```
+
+The bar icon calls are Windows-only for now.
 
 **Rotations.** Build a rotation as a list of steps and let a `RotationManager`
 walk it. `execute()` never blocks: call it every loop alongside everything else
