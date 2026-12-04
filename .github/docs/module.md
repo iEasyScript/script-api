@@ -21,7 +21,7 @@ every signature as you would call it from your language.
 | `com.projectx.webwalker` | `webWalk`, links and paths |
 | `com.projectx.traversal` | Traversals: the step builder (`TraversalBuilder`, `JavaTraversal` for Java) and `LocalNav` walking distances |
 | `com.projectx.pathfinder` | Routes and reach: `routeToTile`, `routeToObject`, `routeToNPC`, `hasLineOfSight`, `WorldCollision`, walk maps |
-| `com.projectx.game.nxt.entity` | Players, NPCs, objects and ground items |
+| `com.projectx.game.nxt.entity` | Players, NPCs, objects, ground items and projectiles |
 | `com.projectx.game.items` | Items in the backpack, bank and equipment |
 | `com.projectx.game.chat` | Chat messages and their types |
 | `com.projectx.game.interfaces` | Reading and clicking game interfaces |
