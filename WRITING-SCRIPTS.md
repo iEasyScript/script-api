@@ -1281,8 +1281,7 @@ if (soonest != null && soonest <= 15) togglePrayer("Deflect Magic", true)
 From Java: `p.getStartCycle()` and `p.getEndCycle()`. A projectile can be in the list
 before `startCycle`, while it waits out its launch delay. On the one frame it first
 appears, both are an estimate that can be up to a few frames early; from the next
-frame they are exact. These two are available on
-Windows clients; on Linux they throw until that build is mapped.
+frame they are exact.
 
 A projectile also says where it is going. `destination` is the tile it lands
 on, fixed when it is fired: the ground tile it was aimed at, or where its
@@ -1302,8 +1301,6 @@ for (Projectile p : getProjectiles()) {
     if (p.getId() == DEATH_SKULLS && p.landsOn(me.getTileX(), me.getTileY())) skullOnMe = true;
 }
 ```
-
-These are Windows-only for now too.
 
 Every high-level call (walking, interacting, clicking a component) ends in one of
 the client's menu actions. When you need the action itself, `DoActionOpcode` fires
@@ -1571,8 +1568,6 @@ boolean darkness = BuffBarsKt.hasBuffIcon(30122);
 BarIcon cooldown = BuffBarsKt.debuffBarIcon(14423);
 String left = cooldown == null ? null : cooldown.getText();
 ```
-
-The bar icon calls are Windows-only for now.
 
 **Rotations.** Build a rotation as a list of steps and let a `RotationManager`
 walk it. `execute()` never blocks: call it every loop alongside everything else
