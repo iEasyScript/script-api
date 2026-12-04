@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.53.0
+├── gradle.properties      <- projectxApiVersion=1.54.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -1212,6 +1212,46 @@ val value = result?.int                                // the last int it return
 From Java, return `Wait.runClientScriptForResult(id, new Object[] {12, "text"},
 result -> ...)` from `loop()`, and call `ClientScriptsKt.runClientScript` or
 `ClientScriptsKt.clientScriptId` directly.
+
+### The client cycle, raw actions and cache lookups
+
+`clientCycle` is the client's frame counter. It advances every 20 ms, and
+projectile, headbar and hitmark timings are measured in it, so it is the clock to
+compare them against:
+
+```kotlin
+val now = clientCycle
+val bar = localPlayer.headbars.firstOrNull() ?: return
+val cyclesLeft = bar.durationClientcycles - (now - bar.createdClientcycle)
+```
+
+From Java it is `getClientCycle()` (static on `APIKt`).
+
+Every high-level call (walking, interacting, clicking a component) ends in one of
+the client's menu actions. When you need the action itself, `DoActionOpcode` fires
+it with its three raw parameters:
+
+```kotlin
+DoActionOpcode.NPC_2.fire(npc.serverIndex, 0, 0)      // the NPC's second option
+DoActionOpcode.WALK.fire(0, 3200, 3200)               // walk to a tile
+```
+
+From Java: `DoActionOpcode.NPC_2.fire(npc.getServerIndex(), 0, 0)`. Prefer the
+high-level calls where they exist, since they check that the target is there first.
+
+The game cache's own definitions are public too, through `Cache` in
+`world.gregs.voidps.cache`:
+
+```kotlin
+val name = Cache.obj(4151)?.name              // an item's name
+val npcType = Cache.npc(npc.typeId)           // an NPC's definition
+val struct = Cache.struct(1234)               // a struct, with its params
+```
+
+Java calls the same methods: `Cache.obj(4151)`, `Cache.npc(id)`, `Cache.struct(id)`,
+`Cache.enum(id)`. For an NPC you can see, `npc.getDef()` and `npc.name()` already
+resolve its current form: `typeId` is the type it has transformed into, and `id`
+its base type.
 
 ### The Grand Exchange
 
