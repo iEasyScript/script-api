@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.54.0
+├── gradle.properties      <- projectxApiVersion=1.55.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -1226,6 +1226,23 @@ val cyclesLeft = bar.durationClientcycles - (now - bar.createdClientcycle)
 ```
 
 From Java it is `getClientCycle()` (static on `APIKt`).
+
+A projectile carries its own timing in the same clock. `startCycle` is when it
+starts flying and `endCycle` is when it lands and disappears, so the frames left
+until it hits are `endCycle - clientCycle`:
+
+```kotlin
+val now = clientCycle
+val incoming = projectiles.filter { it.lockedOnto(localPlayer) && it.startCycle <= now }
+val soonest = incoming.minOfOrNull { it.endCycle - now }   // 20 ms frames until the next hit
+if (soonest != null && soonest <= 15) togglePrayer("Deflect Magic", true)
+```
+
+From Java: `p.getStartCycle()` and `p.getEndCycle()`. A projectile can be in the list
+before `startCycle`, while it waits out its launch delay. On the one frame it first
+appears, both are an estimate that can be up to a few frames early; from the next
+frame they are exact. These two are available on
+Windows clients; on Linux they throw until that build is mapped.
 
 Every high-level call (walking, interacting, clicking a component) ends in one of
 the client's menu actions. When you need the action itself, `DoActionOpcode` fires
