@@ -40,7 +40,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.56.0
+├── gradle.properties      <- projectxApiVersion=1.57.0
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -684,6 +684,7 @@ Use these instead of writing your own:
 | `entity.serverTile` | Where the server has the entity, ahead of the drawn model while it walks |
 | `dive(tile, Ability.BLADED_DIVE)`, `diveThenSurge(tile, dive)`, `surgeThenDive(tile, dive)` | A dive, or a dive and Surge sent as one motion; the combos return how many hops went out |
 | `Quests.isCompleted("Cook's Assistant")`, `Quests.progress(id)` | Quest state from the cache's quest definitions, by name or id |
+| `Achievements.isComplete(id)`, `Achievements.get(name)` | Achievement state from the cache's definitions and the player's vars; see [Achievements](#achievements) |
 | `item.hasPerk(Perk.EQUILIBRIUM)`, `Perks.of(item)`, `Perks.rank(item, perk)` | Invention perks on an augmented item |
 | `AttackMemory.isUnderAttack()`, `attackedRecently()` | Whether an NPC is attacking you, remembered for a few seconds after |
 | `interactClosestNPC(Regex("Cow( calf)?"), "Attack")`, `interactClosestObject(regex, option)` | The nearest NPC or object whose whole name matches, and that offers the option |
@@ -1197,6 +1198,20 @@ while (isDialogOpen()) {
 }
 ```
 
+Some actions first put up the game's "are you sure?" warning, such as climbing
+the Ranging Guild tower. `isWarningOpen()` says whether one is showing, and
+`confirmWarning()` answers yes and waits for it to close, returning true once it
+has. It returns false when no warning is up, so only call it after the action
+that raises one. From Java, return `Wait.confirmWarning(closed -> ...)` from
+`loop()` and call `WarningsKt.isWarningOpen()` directly.
+
+```kotlin
+if (ladder.interact("Climb-up")) {
+    delayUntil(gaussian(1800L, 160_000L)) { isWarningOpen() || localPlayer.plane > 0 }
+    if (isWarningOpen()) confirmWarning()
+}
+```
+
 ### Treasure trails
 
 `solvePuzzleBox()` solves an open sliding-tile puzzle box. It moves the gap
@@ -1498,6 +1513,43 @@ val next = AdventureGuide.currentTier?.goldenPath?.firstOrNull { it.status == Ad
 if (next != null) {
     println("Next step: ${next.name} at ${next.location}")
     selectAdventureNode(next)
+}
+```
+
+### Achievements
+
+`Achievements` reads every achievement from the game cache and checks it
+against the player's live vars, levels and quests, so a script can tell what is
+done and what is left without opening the achievements window. A set task such
+as "Seers' Village Set Tasks - Easy" lists the tasks that complete it. From Java
+the members are static: `Achievements.get(905)`, `Achievements.isComplete(905)`.
+
+| Kotlin | Java | What it gives you |
+|---|---|---|
+| `Achievements.get(id)`, `Achievements.get(name)` | the same, static | The `Achievement`, or null |
+| `Achievements.isComplete(id or name)`, `Achievements.status(id)` | the same, static | `COMPLETE`, `INCOMPLETE` or `UNKNOWN` |
+| `achievement.isComplete`, `status` | `isComplete()`, `getStatus()` | Whether the player has done it |
+| `achievement.subAchievements` | `getSubAchievements()` | The tasks a set achievement is completed by |
+| `achievement.progress` | `getProgress()` | Each counter it waits on: `text`, `current`, `target`, `isMet` |
+| `achievement.valueChecks` | `getValueChecks()` | Each var it compares to one value: `text`, the var's `current` value, the `value` named |
+| `achievement.name`, `description`, `points` | `getName()`, `getDescription()`, `getPoints()` | As the achievements window shows them |
+
+An achievement that compares a var to one exact value, rather than counting up,
+reports `UNKNOWN`: the cache doesn't say how the game combines those checks.
+`valueChecks` gives the raw values so a script can read them itself.
+
+```kotlin
+val easy = Achievements.get("Seers' Village Set Tasks - Easy") ?: return
+for (task in easy.subAchievements.filter { !it.isComplete }) {
+    log("${task.name}: ${task.progress.joinToString { "${it.current}/${it.target}" }}")
+}
+```
+
+```java
+Achievement easy = Achievements.get("Seers' Village Set Tasks - Easy");
+for (Achievement task : easy.getSubAchievements()) {
+    if (task.isComplete()) continue;
+    for (AchievementProgress counter : task.getProgress()) log(task.getName() + ": " + counter.getCurrent() + "/" + counter.getTarget());
 }
 ```
 
