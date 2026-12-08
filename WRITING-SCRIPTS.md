@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.58.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.59.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -565,7 +565,7 @@ public Wait onLoop() {
 | `webWalk`, `webWalkTo`, `useLodestone`, `lodestoneTeleport`, `teleportWithGroupSystem` | `Wait.webWalk(x, y, plane)`, `Wait.webWalkTo`, `Wait.useLodestone`, `Wait.lodestoneTeleport(lodestone, onResult)`, `Wait.teleportWithGroupSystem` |
 | `findWebPath`, `canWebWalkTo`, `findWebPathToTiles`, `canWebWalkToArea` | `Wait.` + the same names, with coordinates for the tile and an `onResult` for the answer |
 | `findNearestBank` | `Wait.findNearestBank(site -> ...)` |
-| `dive(tile, ability)`, `diveThenSurge`, `surgeThenDive` | `Wait.dive(x, y, plane, ability)`, `Wait.diveThenSurge(x, y, plane, dive, hops -> ...)`, `Wait.surgeThenDive(...)` |
+| `dive(tile, ability)`, `diveThenSurge`, `surgeThenDive`, `escapeThenDive`, `walkThenEscape` | `Wait.dive(x, y, plane, ability)`, `Wait.diveThenSurge(x, y, plane, dive, hops -> ...)`, `Wait.surgeThenDive(...)`, `Wait.escapeThenDive(x, y, plane, dive, hops -> ...)`, `Wait.walkThenEscape(x, y, plane, false, clicks -> ...)` |
 | `MasterFarmerHat.refreshIfUnknown` | `Wait.refreshMasterFarmerHat(count -> ...)` |
 | `castTeleportSpell` | `Wait.castTeleportSpell` |
 | `webWalkToArea`, `webWalkToTiles`, `findWebPathToArea` | `Wait.webWalkToArea`, `Wait.webWalkToTiles`, `Wait.findWebPathToArea` |
@@ -614,7 +614,7 @@ compiles to a name Java cannot call. Every such call has a coordinate form:
 | `bresenhamLos(start, end, obstacles)` | `bresenhamLos(startX, startY, endX, endY, obstacles)` |
 | `routeToObject(tile, obj)`, `routeToNPC(tile, npc)`, `routeToTile(from, to)`, `routedDestination(tile, obj)` | the same names with `(x, y, plane, ...)`; `routeToTile(fromX, fromY, plane, toX, toY)`. A `Route` has `getSuccess()`, `getDistance()`, and `RouteKt.toTiles(route, plane)` |
 | `hasLineOfSight(src, srcSize, dst, dstSize)` | `hasLineOfSight(srcX, srcY, plane, srcSize, dstX, dstY, dstSize)` |
-| traversal steps `path`, `webWalk`, `walkExact`, `dive`, `surge`, `chebychevPath`, `interactObj(..., requestTile)` | the same names with coordinates, inside `JavaTraversal.nodes(b -> ...)`, e.g. `b.webWalk(3185, 3436, 0)`, `b.dive(3200, 3200, 0, true)` |
+| traversal steps `path`, `walkExact`, `dive`, `surge`, `chebychevPath`, `interactObj(..., requestTile)` | the same names with coordinates, inside `JavaTraversal.nodes(b -> ...)`, e.g. `b.path(3185, 3436, 3190, 3440, 0)`, `b.dive(3200, 3200, 0, true)` |
 | `WorldCollision.sceneBase`, `area.inside(tile)` | `WorldCollision.INSTANCE.getSceneBase()`, `area.inside(x, y)` |
 | `DangerZone(tile, radius)`, `TileArea(tile, sizeX, sizeY)` | `new DangerZone(x, y, plane, radius)`, `new TileArea(x, y, plane, sizeX, sizeY)` |
 | `Area.Rectangular(tile, tile)`, `Area.Circular(tile, radius)`, `Area.Polygonal(tiles)` | `new Area.Rectangular(x1, y1, x2, y2, plane)`, `new Area.Circular(x, y, plane, radius)`, `new Area.Polygonal(xs, ys, plane)` |
@@ -690,7 +690,9 @@ Use these instead of writing your own:
 | `IFSlot(interfaceId, componentId, slot).ops` | The live op names of an interface slot; `click("Eat")` clicks one by name, `optionIndexOf("Eat")` gives its number |
 | `entity.facingAngle`, `facing()`, `isFacing(tile, degrees)`, `isFacingAway(...)` | Which way an NPC or player is turned: a bearing (0 north, 90 east), the nearest `Direction`, or a check against a tile; `Bearings` has the maths |
 | `entity.serverTile` | Where the server has the entity, ahead of the drawn model while it walks |
-| `dive(tile, Ability.BLADED_DIVE)`, `diveThenSurge(tile, dive)`, `surgeThenDive(tile, dive)` | A dive, or a dive and Surge sent as one motion; the combos return how many hops went out |
+| `dive(tile, Ability.BLADED_DIVE)`, `diveThenSurge(tile, dive)`, `surgeThenDive(tile, dive)`, `escapeThenDive(tile, dive)` | A dive, or a dive and Surge (or Escape) sent as one motion; the combos return how many hops went out |
+| `walkThenEscape(behind, minimap)` | A walk click on the tile just behind the player, then Escape, as one motion: the click turns them and Escape goes the other way; returns how many clicks went out |
+| `BankLocation.entries`, `bank.area`, `bank.canUseDiscOfReturning` | The banks the walker knows, and whether the Disk of returning can be used from each |
 | `Quests.isCompleted("Cook's Assistant")`, `Quests.progress(id)` | Quest state from the cache's quest definitions, by name or id |
 | `Achievements.isComplete(id)`, `Achievements.get(name)` | Achievement state from the cache's definitions and the player's vars; see [Achievements](#achievements) |
 | `item.hasPerk(Perk.EQUILIBRIUM)`, `Perks.of(item)`, `Perks.rank(item, perk)` | Invention perks on an augmented item |
@@ -888,12 +890,13 @@ if (result.status != WebWalkStatus.ARRIVED) println("Could not walk to the bank:
 webWalkTo(3185, 3436, plane = 0)
 ```
 
-In a state machine, add it as a traversal node:
+In a state machine, walk from the state's loop and let `checkNext` move on
+once you have arrived. A traversal has no web walk step: its steps are the
+short, hand-placed ones (`path`, `walkExact`, `interactObj`, ...).
 
 ```kotlin
-Traversal.traversal(next = Banking(), finishedCondition = { bank.isOpen }) {
+override suspend fun MyScript.stateLoop() {
     webWalk(Tile.of(3185, 3436, 0))
-    interactObj(name = "Bank booth", action = "Bank") { bank.isOpen }
 }
 ```
 
@@ -1066,6 +1069,30 @@ of the run:
 ```kotlin
 WebWalker.options.useItems = false   // never route through a teleport item
 ```
+
+Escape is used as a third movement ability whenever it is on the action bar:
+cast where the player already faces away from the way on, or after turning
+them round. Set `escape = false` to leave it out. `escapeTurn` picks how the
+player is turned: `SAFE` (the default) clicks the tile just behind and casts
+once they face back, `QUICK` clicks a few tiles back and casts about 250 ms
+later. `forceAccelerationPotion = true` drinks a Powerburst of acceleration on
+the first walk that will use two or more hops, without the usual saving
+checks.
+
+```kotlin
+WebWalker.options.escape = false
+WebWalker.options.escapeTurn = ClientAbilities.EscapeTurn.QUICK
+```
+
+```java
+WebWalker.INSTANCE.getOptions().setEscape(false);
+WebWalker.INSTANCE.getOptions().setEscapeTurn(ClientAbilities.EscapeTurn.QUICK);
+```
+
+Every traversal, hand-built ones included, now stops as `TIMED_OUT` after 15
+seconds without the player moving (`Traversal.NO_MOVEMENT_TIMEOUT_MILLIS`).
+Pass your own `noMovementTimeoutMillis` to `build(...)` or `JavaTraversal` to
+change it.
 
 `WebLink.byOption(n)` makes an `ITEM` link fire the item's option by its number,
 counting from one, for an item whose option text changes.
