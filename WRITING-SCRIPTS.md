@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.57.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.58.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -157,7 +157,7 @@ the same way:
 | `import static com.projectx.script.api.….*;` | What it holds |
 |---|---|
 | `AbilitiesKt` | `abilityReady`, `abilityOnCooldown`, `abilityCooldownTicks`, `castAbility`, `effectActive`, `effectStacks`, `activeEffects` |
-| `BuffBarsKt` | `buffBarIcon`, `debuffBarIcon`, `hasBuffIcon`, `hasDebuffIcon`, `buffBarIcons`, `debuffBarIcons` |
+| `BuffBarsKt` | `buffBarIcon`, `debuffBarIcon`, `hasBuffIcon`, `hasDebuffIcon`, `buffBarIcons`, `debuffBarIcons`, `activityBuffBarIcon`, `activityBuffBarIcons` |
 | `EquipmentKt` | `isEquipped`, `equipmentItem`, `equipmentClick` |
 | `SummoningKt` | `getFamiliarSummoned`, `getFamiliarTimeMins`, `getFamiliarScrolls`, `familiarAttack`, `familiarStoreScrolls`, `getBobStorage` |
 | `MiningKt` | `getMiningStaminaBar`, `findRockertunity`, `hasOreBox`, `oreBoxCount`, `emptyOreBoxIntoBank` |
@@ -575,8 +575,8 @@ public Wait onLoop() {
 | `summonConjures` | `Wait.summonConjures` |
 | `reclaimFromDeath`, `recoverFromDeath`, `faceTile`, `surgeToward` | `Wait.` + the same names |
 | `castAndWaitForCd`, `castWithAdren`, `castIf`, `smartCast`, `castWithEffectStacks` | `Wait.` + the same names |
-| `makeX`, `makeXSelect`, `makeXConfirm`, `selectMakeCategory`, `makeXReaction` | `Wait.` + the same names |
-| `smithSetQuantity`, `smithSelectTier`, `smithSelectItem`, `smithMake` | `Wait.` + the same names |
+| `makeX`, `makeXSelect`, `makeXConfirm`, `closeMakeX`, `selectMakeCategory`, `makeXReaction` | `Wait.` + the same names |
+| `smithSetQuantity`, `smithSelectTier`, `smithSelect`, `smithSelectItem`, `smithMake` | `Wait.` + the same names |
 | `familiarSummonFamiliar`, `familiarRenewFromBank`, `familiarRenewFromInterface`, `familiarRecall`, `familiarDismiss`, `familiarTakeScrolls`, `familiarCastSpecial` | `Wait.` + the same names |
 | `bobGiveAllItems`, `bobTakeAllItems`, `bobGiveItem`, `bobTake` | `Wait.` + the same names |
 | `bobStore`, `bobWithdraw` (pairs) | `Wait.bobStoreById` / `bobStoreByName`, `Wait.bobWithdrawById` / `bobWithdrawByName` (a `Map` of amounts) |
@@ -1165,6 +1165,33 @@ if (inventory.isFull && !fillOreBox()) openNearestBank()
 `miningStamina` still reads the stamina var, whose ceiling grows with Mining
 level; `miningStaminaBar` reads the same at any level.
 
+### Make-X and smithing
+
+`makeX(itemMatch)` picks a product in the Make-X window and confirms it;
+`makeXSelect` and `makeXConfirm` do the two halves. `closeMakeX()` closes the
+window with its close button and waits for it to go.
+
+The smithing window lists metals down the left and the selected metal's items
+beside them. `Smithing.metals()` and `Smithing.items()` return the icons, each
+with its `itemId`, `name`, and `available` (false when the level or materials
+are missing). `smithSelect(barId, productId)` opens the metal if the product is
+not listed yet and selects the product, by item id, so two items that share a
+name across metals cannot be confused. Then set the tier and quantity and make:
+
+```kotlin
+if (smithSelect(2361, 9380) && smithSelectTier(0) && smithSetQuantity(1) == 1) smithMake()   // adamant bolts (unf)
+```
+
+```java
+return Wait.sequence(
+    () -> Wait.smithSelect(2361, 9380),
+    () -> Smithing.INSTANCE.getBaseObjectId() == 9380 ? Wait.smithSelectTier(0) : Wait.abort(),
+    () -> Wait.smithSetQuantity(1),
+    () -> Wait.smithMake());
+```
+
+`smithSelectItem(match)` selects by name within the metal already shown.
+
 ### Typing
 
 `typeText(text)` types into whatever has keyboard focus (a search box, an amount
@@ -1609,6 +1636,7 @@ non-breaking spaces and the underscores struct names use do not matter, so
 | `hasBuffIcon(graphicId)` / `hasDebuffIcon(graphicId)` | Whether the buff or debuff bar shows an icon drawn with that graphic, whatever put it there |
 | `buffBarIcon(graphicId)` / `debuffBarIcon(graphicId)` | That icon: `text` (the timer or stack count drawn over it, such as "38m" or "12"), `graphicId` and the `icon` component; null when it is not shown |
 | `buffBarIcons()` / `debuffBarIcons()` | Every icon on each bar right now |
+| `activityBuffBarIcon(graphicId)` / `activityBuffBarIcons()` | The same for the row a boss fight shows under its health bar, beside the phase and enrage: the boss's own buffs and their counts |
 | `equipFromInventory(name)` | Wields, wears or equips an inventory item |
 
 Prayers and curses on the action bar are cast the same way:
@@ -1627,6 +1655,17 @@ val vengeanceCooldown = debuffBarIcon(14423)?.text   // "12", or null when it is
 boolean darkness = BuffBarsKt.hasBuffIcon(30122);
 BarIcon cooldown = BuffBarsKt.debuffBarIcon(14423);
 String left = cooldown == null ? null : cooldown.getText();
+```
+
+A boss's own buffs sit on the activity bar under its health bar, with their
+count drawn over the icon. Read them the same way, by the icon's graphic:
+
+```kotlin
+for (icon in activityBuffBarIcons()) log("boss buff ${icon.graphicId}: ${icon.text}")
+```
+
+```java
+for (BarIcon icon : BuffBarsKt.activityBuffBarIcons()) log("boss buff " + icon.getGraphicId() + ": " + icon.getText());
 ```
 
 **Rotations.** Build a rotation as a list of steps and let a `RotationManager`
