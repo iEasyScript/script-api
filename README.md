@@ -55,6 +55,11 @@ dependencies {
 `compileOnly` is deliberate. The engine already has these classes loaded, so
 bundling them into your script jar would shadow the running engine.
 
+Bump the version after each engine update and rebuild: constants are copied into
+your jar at compile time, so an old build keeps old values on a new engine. The
+[starter template](https://github.com/iEasyScript/script-template) follows the
+newest release on its own.
+
 The engine also carries Gson. Scripts save their own data as JSON with
 `saveData` / `loadData` and tell the player about events with
 `sendNotification`, so neither needs a library of your own. To use Gson

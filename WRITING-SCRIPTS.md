@@ -28,8 +28,10 @@ The two languages can live in the same project and the same jar.
 
 Clone the [starter template](https://github.com/iEasyScript/script-template),
 which has one working script in each language, and open it in IntelliJ IDEA. The
-build downloads the API and, if needed, JDK 25 itself. Or build the same structure
-yourself:
+build downloads the API and, if needed, JDK 25 itself. It builds against the newest
+API release on every Gradle sync (`projectxApiVersion=latest`), so after an engine
+update you only reload Gradle; put a version number there to pin one instead. Or
+build the same structure yourself:
 
 **Use IntelliJ IDEA 2026.1 or newer.** The API is built with Kotlin 2.4, and older
 IDEs cannot read its classes: every `com.projectx` import shows as
@@ -40,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.57.0
+├── gradle.properties      <- projectxApiVersion=1.57.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -82,6 +84,12 @@ dependencies {
 
 `compileOnly` matters. The engine already has these classes loaded, so bundling
 them into your jar would shadow the running engine and break in confusing ways.
+
+A hand-written build like this one pins a version, so bump `projectxApiVersion`
+after each engine update. Constants such as interface component ids are copied
+into your jar when it compiles, so a script built against an old API keeps the old
+values even on a new engine. The template's `build.gradle.kts` shows how to follow
+the newest release instead.
 
 The `ivy(...)` line pulls in the API's sources as well as its jars, so ctrl+click
 on any API call opens the Kotlin behind it rather than decompiled bytecode.
