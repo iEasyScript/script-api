@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.59.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.60.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -573,6 +573,7 @@ public Wait onLoop() {
 | `clickKey`, `findAndPickupItems`, `checkPorter`, `captureSerenSpirit` | `Wait.clickKey`, `Wait.findAndPickupItems`, `Wait.checkPorter`, `Wait.captureSerenSpirit` |
 | `togglePrayer`, `toggleQuickPrayers` | `Wait.togglePrayer` (a `Prayer`, a `PrayerInfo` or a prayer's name), `Wait.toggleQuickPrayers` |
 | `summonConjures` | `Wait.summonConjures` |
+| `login`, `logout` | `Wait.login(ok -> ...)`, `Wait.logout(ok -> ...)` |
 | `reclaimFromDeath`, `recoverFromDeath`, `faceTile`, `surgeToward` | `Wait.` + the same names |
 | `castAndWaitForCd`, `castWithAdren`, `castIf`, `smartCast`, `castWithEffectStacks` | `Wait.` + the same names |
 | `makeX`, `makeXSelect`, `makeXConfirm`, `closeMakeX`, `selectMakeCategory`, `makeXReaction` | `Wait.` + the same names |
@@ -641,7 +642,7 @@ Also:
   example `MakeX.INSTANCE.isOpen()`, `Smithing.INSTANCE.getQuantity()`,
   `ImGuiColors.INSTANCE.getWHITE()`. It stays that way so that script jars
   already compiled against these objects keep loading.
-- **Other helpers:** `isLoggedIn()` and `isPlayerLoading()`;
+- **Other helpers:** `Player.isLoggedIn()` and `Player.isInLobby()` (also `isLoggedIn()` and `isPlayerLoading()`);
   `InstanceSystem.startInstance()`, `rejoinInstance()`, `hasOngoingInstance()`;
   and `getMiningStamina()`, mining stamina in points.
 
@@ -1218,6 +1219,34 @@ return Wait.sequence(
 ```
 
 `smithSelectItem(match)` selects by name within the metal already shown.
+
+### Logging in and out
+
+`Player.isLoggedIn()` is true while the player is in game, and `Player.isInLobby()`
+while the client sits in the lobby. Both are plain static calls in Kotlin and Java.
+
+`logout()` leaves the game for the lobby through the Escape menu's Exit to Lobby and
+returns once the lobby is up; `login()` presses the lobby's Play button and returns
+once the player is in game. Each returns true when it got there, straight away when
+the client already was, and false when the game would not move, for example
+`logout()` shortly after combat. They click with the mouse like a player, so the
+game runs the buttons' own scripts. Your script keeps running in the lobby, so it
+can log back in itself.
+
+```kotlin
+if (Player.isInLobby() && !login()) return
+if (shouldTakeABreak()) {
+    logout()
+    delay(300_000, 60_000)
+}
+```
+
+```java
+if (Player.isInLobby()) return Wait.login(ok -> System.out.println("Back in game: " + ok));
+if (shouldTakeABreak()) return Wait.sequence(() -> Wait.logout(), () -> Wait.ms(300_000, 60_000), () -> Wait.login());
+```
+
+A `BlockingScript` writes `await(Wait.logout())`.
 
 ### Typing
 
