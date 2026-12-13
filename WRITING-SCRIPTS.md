@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.60.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.61.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -163,7 +163,7 @@ the same way:
 | `MiningKt` | `getMiningStaminaBar`, `findRockertunity`, `hasOreBox`, `oreBoxCount`, `emptyOreBoxIntoBank` |
 | `TeleportSpellsKt` | `canCastTeleportSpell`, `teleportSpellProblem`, `getCurrentSpellbook`, `magicBookSlot` |
 | `RunicAttunerKt`, `SmithingInterfaceKt`, `MakeXKt` | Runecrafting's attuner and soul altar; the smithing and Make-X interfaces |
-| `DialogueKt`, `ExtraActionKt`, `PerksKt`, `SerenSpiritsKt`, `TimeSpritesKt` | `continueDialogue`, `clickExtraAction`, `hasPerk`, `findSerenSpirit`, `findTimeSprite` |
+| `DialogueKt`, `ExtraActionKt`, `PerksKt`, `SerenSpiritsKt`, `TimeSpritesKt` | `continueDialogue`, `clickExtraAction`, `hasPerk`, `findSpirit`, `findTimeSprite` |
 | `LoggingKt`, `ClientScriptsKt`, `BanksKt`, `KeyboardKt` | `log`, `runClientScript`, `bankInventoryOption`, `canTypeText` |
 | `NpcScanKt`, `LootKt`, `MagicNotepaperKt` | `attackableNpcNamesNearby`, `wantedGroundItems`, `hasRoomFor`, `getCanBeNoted(item)` |
 | `ScriptDataKt`, `ScriptNotificationsKt` | `saveData`, `loadData(this, name, Type.class)`, `deleteData`, `getDataDirectory`, `sendNotification` |
@@ -471,6 +471,35 @@ throws counts as safe. It only delays a stop for lapsed access: the Stop button,
 `stop()` and the script ending itself all work as before, and a script whose
 access has ended still can't be started again.
 
+### Stopping with a reason
+
+When a script can't do its job - missing gear, nothing left to do - stop it with
+`stopWithProblem(reason)` and return from the loop. In a script plan that stop
+counts as a failed turn with your reason, however long the script ran, so the
+player sees what went wrong and the plan moves on. Started by hand, the script
+just stops.
+
+```kotlin
+override suspend fun loop() {
+    if (inventory.count("Rune hatchet") == 0) {
+        stopWithProblem("No hatchet in the backpack")
+        return
+    }
+    // ...
+}
+```
+
+```java
+@Override
+public Wait onLoop() {
+    if (getInventory().count("Rune hatchet") == 0) {
+        StopGuardKt.stopWithProblem(this, "No hatchet in the backpack");
+        return null;
+    }
+    // ...
+}
+```
+
 ### Porting a blocking script: BlockingScript
 
 Some scripts are written the blocking way: the loop runs, sleeps, and runs
@@ -570,7 +599,7 @@ public Wait onLoop() {
 | `castTeleportSpell` | `Wait.castTeleportSpell` |
 | `webWalkToArea`, `webWalkToTiles`, `findWebPathToArea` | `Wait.webWalkToArea`, `Wait.webWalkToTiles`, `Wait.findWebPathToArea` |
 | `randomizedWorldHop`, `randomizedWorldHopQuick`, `checkWorldPop`, `hopToWorld` | `Wait.randomizedWorldHop`, `Wait.randomizedWorldHopQuick`, `Wait.checkWorldPop`, `Wait.hopToWorld` |
-| `clickKey`, `findAndPickupItems`, `checkPorter`, `captureSerenSpirit` | `Wait.clickKey`, `Wait.findAndPickupItems`, `Wait.checkPorter`, `Wait.captureSerenSpirit` |
+| `clickKey`, `findAndPickupItems`, `checkPorter`, `captureSpirit`, `captureSpirits`, `captureSerenSpirit` | `Wait.` + the same names |
 | `togglePrayer`, `toggleQuickPrayers` | `Wait.togglePrayer` (a `Prayer`, a `PrayerInfo` or a prayer's name), `Wait.toggleQuickPrayers` |
 | `summonConjures` | `Wait.summonConjures` |
 | `login`, `logout` | `Wait.login(ok -> ...)`, `Wait.logout(ok -> ...)` |
@@ -583,7 +612,7 @@ public Wait onLoop() {
 | `bobStore`, `bobWithdraw` (pairs) | `Wait.bobStoreById` / `bobStoreByName`, `Wait.bobWithdrawById` / `bobWithdrawByName` (a `Map` of amounts) |
 | `joinInstance`, `confirmInstanceDialogue`, `startOrRejoinInstance` | `Wait.` + the same names |
 | `typeText`, `pressKey`, `performEmote` | `Wait.` + the same names |
-| `solvePuzzleBox`, `solvePuzzleBox(stopWhen)`, `closePuzzleBox`, `takeFromClueCarrier` | `Wait.` + the same names; `Wait.solvePuzzleBox(stopWhen, ok -> ...)` takes a `BooleanSupplier` |
+| `solvePuzzleBox`, `solvePuzzleBox(stopWhen)`, `solvePuzzleBoxResult`, `closePuzzleBox`, `takeFromClueCarrier` | `Wait.` + the same names; `Wait.solvePuzzleBox(stopWhen, ok -> ...)` takes a `BooleanSupplier` |
 | `enterBankPin`, `openNearestBank`, `loadLastPresetNearestBank` | `Wait.` + the same names |
 | `viewAllBankTabs`, `withdrawBankAmount`, `depositBankAmount`, `equipBankItem`, `loadBankPresetPaged`, `saveBankPreset` | `Wait.` + the same names (by item id or name) |
 | `fillOreBox` | `Wait.fillOreBox` |
@@ -772,33 +801,38 @@ for (Item pouch : RunePouch.pouches())
     for (PouchRune rune : RunePouch.contents(pouch)) LoggingKt.log(this, rune.getName() + " x" + rune.getAmount());
 ```
 
-### Seren spirits
+### Seren spirits and Divine blessings
 
-A Seren spirit appears at random while you skill in a Grace of the elves, and
-capturing it sends a reward to your bank. Skilling scripts should take them:
-call `captureSerenSpirit()` at the top of the loop, and let long waits end
-early when one turns up.
+Seren spirits and Divine blessings appear at random while you skill, and
+capturing one sends a reward to your bank. Skilling scripts should take them:
+call `captureSpirits()` at the top of the loop, and let long waits end early
+when one turns up.
 
 ```kotlin
 override suspend fun loop() {
-    if (captureSerenSpirit()) return
+    if (captureSpirits() > 0) return
     // ...
-    delayUntil(60_000) { !localPlayer.isAnimating || findSerenSpirit() != null }
+    delayUntil(60_000) { !localPlayer.isAnimating || findSpirit() != null }
 }
 ```
 
 ```java
 @Override
 public Wait onLoop() {
-    if (SerenSpiritsKt.findSerenSpirit() != null) return Wait.captureSerenSpirit();
+    if (SerenSpiritsKt.findSpirit() != null) return Wait.captureSpirits();
     // ...
 }
 ```
 
-`captureSerenSpirit` returns true when it caught one. A spirit that is still
-there after a capture, usually someone else's, is skipped for a minute.
-`findSerenSpirit(range)` finds the nearest one; both look 15 tiles out by
-default.
+`captureSpirits` takes up to 4 spirits and returns how many it caught;
+`captureSpirit` takes the nearest one and returns whether it got it. Capture is
+clicked again every 3 to 4 seconds, at most 5 times and 30 seconds in all, and
+never while the player is already on the spirit. One that stays, usually
+someone else's, is left alone for 2 minutes; `resetSpirits()` forgets those.
+
+`findSpirit(range)` finds the nearest one. All of them look 15 tiles out by
+default, and take the `names` to look for (`SPIRIT_NAMES` is both kinds).
+`findSerenSpirit` and `captureSerenSpirit` still work, for Seren spirits only.
 
 ### Walking anywhere: the web walker
 
@@ -1309,7 +1343,8 @@ if (ladder.interact("Climb-up")) {
 with the arrow keys one slide at a time, waits for each slide to land, and
 plans again if the board isn't what it expected; once the picture is complete
 it presses Check and closes the box. It returns false when no box is open or
-the board couldn't be solved. `puzzleBoxOpen` says whether one is open, and
+the board couldn't be solved, or when the game says pieces are out of place.
+`puzzleBoxOpen` says whether one is open, and
 `puzzleBoxSolved` whether its picture is complete.
 
 `solvePuzzleBox(stopWhen)` asks `stopWhen` before every slide; once it holds,
@@ -1318,6 +1353,23 @@ with an attacker or a time limit and solve on later. `closePuzzleBox()` shuts
 the box (its close button, then Escape) and returns true once it is gone;
 `clickPuzzleBoxClose()` makes one click without waiting. The solver plans off
 the game thread, so a long search no longer freezes the client.
+
+`solvePuzzleBoxResult` says how it ended, as a `PuzzleResult`:
+`SOLVED_CONFIRMED` when the game answered "Puzzle complete",
+`SOLVED_UNCONFIRMED` when the picture was complete but no answer came,
+`STOPPED` when `stopWhen` held, and `FAILED` otherwise. With `burst = true` it
+sends the slides one after another, at least `minGapMs` apart, instead of
+waiting for each to land, and checks the board at the end.
+
+```kotlin
+val result = solvePuzzleBoxResult(stopWhen = { underAttack }, burst = true)
+if (result == PuzzleResult.FAILED) log("Couldn't solve the puzzle box")
+```
+
+```java
+return Wait.solvePuzzleBoxResult(() -> underAttack, true, 90L,
+    result -> solved = result == PuzzleResult.SOLVED_CONFIRMED);
+```
 
 A clue script can list itself under `ScriptCategory.CLUES`.
 
