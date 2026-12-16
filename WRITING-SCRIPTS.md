@@ -736,6 +736,68 @@ Use these instead of writing your own:
 If a script of yours needs a general helper that is not here, ask for it in
 the API rather than keeping a private copy.
 
+### Interfaces, vars and gameval names
+
+Look game ids up by their Jagex names, the gamevals, instead of writing numbers
+into your script. A name survives the game updates that renumber interfaces and
+vars, and a misspelt one throws `Gameval: no ... named ...` the first time it
+is used rather than quietly reading the wrong thing. Look each one up once, in a
+`by lazy` field. The overlay's debugger shows the gameval name of any interface,
+component, var, NPC or object you point at.
+
+| Kotlin | Java | Gives |
+|---|---|---|
+| `Gameval.requireId(Gameval.INTERFACE, "makex2012")` | `Gameval.INSTANCE.requireId(Gameval.INTERFACE, "makex2012")` | An interface id |
+| `Gameval.requireComponentHash("bank:bank_cert_button")` | `Gameval.INSTANCE.requireComponentHash(...)` | A component, as `interfaceId shl 16 or componentId` |
+| `Gameval.requireId(Gameval.VAR_PLAYER, name)` | the same with `INSTANCE` | A player var, read with `varps.getVar(id)` |
+| `Gameval.requireId(Gameval.VARBIT, name)` | the same with `INSTANCE` | A player varbit, read with `varps.getVarBit(id)` |
+| `Gameval.requireId(Gameval.VAR_CLIENT, name)` | the same with `INSTANCE` | A client var, read with `varcs.getVar(id)` |
+| `Gameval.requireId(Gameval.OBJ, name)`, `NPC`, `LOC`, `SEQ` | the same with `INSTANCE` | An item, NPC, object or animation id |
+| `Gameval.varpLabel(id)`, `componentLabel(i, c)`, ... | the same with `INSTANCE` | A readable "name (id)" for logs |
+
+`Gameval` is in `world.gregs.voidps.gameval`. Reading an interface then follows
+the same four steps whatever it is:
+
+1. Is it open: `interfaces.isOpen(interfaceId)`, or `isComponentOnScreen(i, c)` for
+   one part of it.
+2. What does it show: a var, or a component's `text`, `itemId`, `stackSize` and
+   `ops` from `interfaces.getComponent(i, c)`.
+3. Act on it: `IFSlot(i, c, slot).click("Op")` by the op's name, `click(n)` by
+   number, or `dialogueContinue()` for a button that resumes a paused dialogue,
+   such as Make-X's Make.
+4. Did it work: wait for the var or interface that proves it, never for the click.
+
+```kotlin
+object MakeXScreen {
+    private val window by lazy { Gameval.requireId(Gameval.INTERFACE, "makex2012") }
+    private val activeRecipe by lazy { Gameval.requireId(Gameval.VAR_PLAYER, "makex2012_active_recipe") }
+    private val remaining by lazy { Gameval.requireId(Gameval.VAR_CLIENT, "makex2012_total_remaining") }
+    private val makeButton by lazy {
+        Gameval.requireComponentHash("makex2012:make_click").let { IFSlot(it ushr 16, it and 0xFFFF) }
+    }
+
+    val isOpen get() = interfaces.isOpen(window)
+    val selectedProduct get() = Cache.obj(varps.getVar(activeRecipe))?.name
+    val left get() = varcs.getVar(remaining)
+    fun pressMake() = makeButton.dialogueContinue()
+}
+
+if (MakeXScreen.pressMake()) delayUntil(gaussian(3000L, 160_000L)) { MakeXScreen.left > 0 }
+```
+
+```java
+int remaining = Gameval.INSTANCE.requireId(Gameval.VAR_CLIENT, "makex2012_total_remaining");
+int hash = Gameval.INSTANCE.requireComponentHash("makex2012:make_click");
+IFSlot make = new IFSlot(hash >>> 16, hash & 0xFFFF, -1);
+
+if (make.dialogueContinue()) return Wait.until(() -> getVarcs().getVar(remaining) > 0, 3000);
+```
+
+Prefer the API's helper where there is one (`makeX`, `setBankWithdrawNotes`,
+`toggleQuickPrayers`); they are written this way. The template's bank crafter
+(`crafter/` in [script-template](https://github.com/iEasyScript/script-template))
+is a complete script built on these steps, in Kotlin and in Java.
+
 ### Opening a bank
 
 `openNearestBank(bankPin)` opens the bank you can reach: a chest or booth you can
@@ -924,6 +986,12 @@ if (result.status != WebWalkStatus.ARRIVED) println("Could not walk to the bank:
 // Or from coordinates, without building a Tile:
 webWalkTo(3185, 3436, plane = 0)
 ```
+
+The template's navigator (`navigation/` in
+[script-template](https://github.com/iEasyScript/script-template)) is a complete
+script that plans, draws and walks routes to a tile, an area and an object, picks
+the nearest bank by planned route, and handles every result below, in Kotlin and
+in Java.
 
 In a state machine, walk from the state's loop and let `checkNext` move on
 once you have arrived. A traversal has no web walk step: its steps are the
