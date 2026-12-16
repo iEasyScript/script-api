@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.61.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.62.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -1362,6 +1362,30 @@ anything otherwise.
 
 `clickKey` is unchanged: it sends a bare key-down and key-up with no character,
 which is right for keybinds but types nothing into a text field.
+
+### The clipboard
+
+`Clipboard.copy(text)` puts text on the player's clipboard, so a script can hand
+over a list, a log line or a set of settings to paste elsewhere. `readClipboard()`
+reads it back and waits for the text, up to 2 seconds by default; it returns null
+when the clipboard holds no text. Both go through the overlay and happen in its
+next frame, so they work from any thread. `Clipboard.canCopy` and
+`Clipboard.canPaste` are false on an old bootstrap, where `copy` does nothing and
+`readClipboard` returns null.
+
+```kotlin
+Clipboard.copy("Rune bar\nAir rune")
+val pasted = readClipboard() ?: return
+```
+
+```java
+Clipboard.copy("Rune bar\nAir rune");
+return Wait.readClipboard(2_000, text -> { if (text != null) items = text; });
+```
+
+`Clipboard.paste()` gives a future instead of waiting, for a Compose panel; its
+callbacks run on the render thread. Players can also press Ctrl+V in any overlay
+text field to paste into it.
 
 ### Emotes
 
