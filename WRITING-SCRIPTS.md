@@ -69,12 +69,24 @@ repositories {
     }
 }
 
+kotlin {
+    jvmToolchain(25)
+}
+
 dependencies {
     val projectxApi = providers.gradleProperty("projectxApiVersion").get()
     compileOnly("com.projectx:projectx-engine-api:$projectxApi")
     compileOnly("com.projectx:projectx-core:$projectxApi")
     compileOnly("org.jetbrains.compose.desktop:desktop:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+}
+```
+
+Gradle downloads JDK 25 for you if `settings.gradle.kts` has this:
+
+```kotlin
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 ```
 
@@ -105,6 +117,10 @@ The examples leave out their imports. The first needs `import com.projectx.scrip
 Extend `Script` and implement `loop()`, which is a suspend function:
 
 ```kotlin
+import com.projectx.script.Script
+import com.projectx.script.ScriptDescription
+import com.projectx.script.api.interactClosestObject
+
 @ScriptDescription(
     name = "Example Woodcutter",
     version = "1.0.0",
@@ -129,6 +145,12 @@ class ExampleWoodcutter : Script() {
 Extend `JavaScript` and implement `onLoop()`, which returns a `Wait`:
 
 ```java
+import com.projectx.script.JavaScript;
+import com.projectx.script.ScriptDescription;
+import com.projectx.script.Wait;
+
+import static com.projectx.script.api.APIKt.interactClosestObject;
+
 @ScriptDescription(
     name = "Example Java Woodcutter",
     version = "1.0.0",
@@ -261,7 +283,7 @@ That pause is 40 ms, which is what lets a script notice something the moment it
 happens. Change it from `onStart()` when your script does not need it:
 
 ```kotlin
-override suspend fun onStart() {
+override fun onStart() {
     setLoopOnServerTick()   // one pass per game tick, as the tick lands
     // or setLoop(400)      // a fixed pause of your own
 }
@@ -323,6 +345,12 @@ a loop reports a change instead of a wall of the same text:
 import com.projectx.script.api.log
 
 log("Banking at ${bank.name}")
+```
+
+```java
+import com.projectx.script.api.LoggingKt;
+
+LoggingKt.log(this, "Banking at " + bank.getName());
 ```
 
 If your script already has a `log` of its own, it keeps winning — yours is a
@@ -1276,8 +1304,8 @@ elsewhere - the same shape as `findSerenSpirit()`:
 
 ```kotlin
 val sprite = timeSpriteTile()
-val target = sprite?.let { closestHotspotTo(it) } ?: closestHotspot()
-target?.interact("Excavate")
+val target = sprite?.let { closestHotspotTo(it) } ?: closestHotspot() ?: return
+target.interact("Excavate")
 
 delayUntil(180_000) {
     inventory.isFull || findSerenSpirit() != null || timeSpriteElsewhere(target.tile)
@@ -1802,7 +1830,7 @@ for (task in easy.subAchievements.filter { !it.isComplete }) {
 Achievement easy = Achievements.get("Seers' Village Set Tasks - Easy");
 for (Achievement task : easy.getSubAchievements()) {
     if (task.isComplete()) continue;
-    for (AchievementProgress counter : task.getProgress()) log(task.getName() + ": " + counter.getCurrent() + "/" + counter.getTarget());
+    for (AchievementProgress counter : task.getProgress()) LoggingKt.log(this, task.getName() + ": " + counter.getCurrent() + "/" + counter.getTarget());
 }
 ```
 
@@ -1883,7 +1911,7 @@ for (icon in activityBuffBarIcons()) log("boss buff ${icon.graphicId}: ${icon.te
 ```
 
 ```java
-for (BarIcon icon : BuffBarsKt.activityBuffBarIcons()) log("boss buff " + icon.getGraphicId() + ": " + icon.getText());
+for (BarIcon icon : BuffBarsKt.activityBuffBarIcons()) LoggingKt.log(this, "boss buff " + icon.getGraphicId() + ": " + icon.getText());
 ```
 
 **Rotations.** Build a rotation as a list of steps and let a `RotationManager`
@@ -2100,7 +2128,7 @@ conjures, prebuilds on a dummy, and enters the boss portal. Each stop runs only
 when enabled and still needed, and waits on its own outcome.
 
 ```kotlin
-val trip = WarsRetreatTrip(portalName = "Portal (Raksha)", summonConjures = true, bankPin = settings.bankPin)
+val trip = WarsRetreatTrip(portalName = "Portal (Raksha)", summonConjures = true, bankPin = settings.bankPin.value.ifBlank { null })
 if (runWarsRetreatTrip(trip)) { /* through the portal */ }
 ```
 
