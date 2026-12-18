@@ -9,18 +9,32 @@ def apiPackages = /com\.projectx\.(script|webwalker|game\.interfaces|game\.nxt\.
 def partialPackages = ['com/projectx/ui': ['Setting.kt'], 'com/projectx/ui/compose': ['OverlayInput.kt'],
     'com/projectx/pathfinder': ['WalkMap.kt', 'RouteFinder.kt', 'WorldCollision.kt'],
     'com/projectx/traversal': ['MasterFarmerHat.kt', 'TraversalBuilder.kt', 'JavaTraversal.kt'],
-    'com/projectx/traversal/local': ['LocalNav.kt'], 'com/projectx/util': ['Area.kt']]
+    'com/projectx/traversal/local': ['LocalNav.kt'], 'com/projectx/util': ['Area.kt', 'Utils.kt'],
+    'com/projectx/game/input': ['Key.kt'], 'com/projectx/game/nxt/interfaces': ['InterfaceComponent.kt'],
+    'com/projectx/game/invention': ['InventionXpTracker.kt']]
+// The shared types scripts use, which live in the engine's core module.
+def corePackages = ['world/gregs/voidps/type': ['Tile.kt', 'Direction.kt', 'Distance.kt', 'Delta.kt', 'Zone.kt', 'Area.kt', 'Coordinate3D.kt'],
+    'world/gregs/voidps/type/area': ['Cuboid.kt', 'Rectangle.kt'], 'world/gregs/voidps/gameval': ['Gameval.kt'],
+    'world/gregs/voidps/cache': ['Cache.kt'], 'world/gregs/voidps/path': ['Route.kt'], 'world/gregs/voidps/map': ['ObjectShape.kt'],
+    'org/projectx/core/game/skill': ['Skill.kt'], 'org/projectx/core/game/invention': ['Perk.kt'],
+    'org/projectx/core/game/combat': ['Ability.kt', 'AbilityRegistry.kt', 'AbilityType.kt', 'AdrenalineType.kt', 'CombatIds.kt', 'Effect.kt',
+        'EffectRegistry.kt', 'EffectType.kt']]
 def enginePlumbing = ['ScriptLoader.kt', 'ScriptExecutor.kt', 'ClientPulseDispatcher.kt', 'InMemoryJar.kt', 'LiveValues.kt']
 
 pluginManager.apply('org.jetbrains.dokka')
 // The Java site renders every signature the way a Java script calls it, e.g. extensions as static methods.
 if (java) dependencies.add('dokkaPlugin', 'org.jetbrains.dokka:kotlin-as-java-plugin:2.3.0')
 def sourceRoot = file('src/main/kotlin')
+def coreRoot = rootProject.file('core/src/main/kotlin')
 def visibility = extensions.getByName('dokka').class.classLoader
     .loadClass('org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier')
-def hidden = partialPackages.collectMany { dir, keep ->
-    (new File(sourceRoot, dir).listFiles() ?: []).findAll { it.isFile() && !(it.name in keep) }
-} + enginePlumbing.collect { new File(sourceRoot, "com/projectx/script/$it") }
+def allBut = { root, packages -> packages.collectMany { dir, keep ->
+    (new File(root, dir).listFiles() ?: []).findAll { it.isFile() && !(it.name in keep) }
+} }
+def missing = [[sourceRoot, partialPackages], [coreRoot, corePackages]].collectMany { root, packages ->
+    packages.collectMany { dir, keep -> keep.collect { new File(root, "$dir/$it") }.findAll { !it.isFile() } } }
+if (missing) throw new GradleException("The API reference names files the engine no longer has: $missing")
+def hidden = allBut(sourceRoot, partialPackages) + allBut(coreRoot, corePackages) + enginePlumbing.collect { new File(sourceRoot, "com/projectx/script/$it") }
 
 dokka {
     moduleName.set('Project X Script API')
@@ -28,12 +42,13 @@ dokka {
     if (java) dokkaPublications.named('html') { outputDirectory.set(layout.buildDirectory.dir('dokka/html-java')) }
     dokkaSourceSets.configureEach {
         includes.from(new File(docsDir, 'module.md'))
+        sourceRoots.from(corePackages.keySet().collect { new File(coreRoot, it) })
         documentedVisibilities.set([visibility.valueOf('Public'), visibility.valueOf('Protected')] as Set)
         reportUndocumented.set(false)
         skipEmptyPackages.set(true)
         jdkVersion.set(25)
         perPackageOption {
-            def partial = partialPackages.keySet().collect { it.replace('/', '\\.') }.join('|')
+            def partial = (partialPackages.keySet() + corePackages.keySet()).collect { it.replace('/', '\\.') }.join('|')
             matchingRegex.set(/(?!(?:${apiPackages}|${partial})$).*/.toString())
             suppress.set(true)
         }

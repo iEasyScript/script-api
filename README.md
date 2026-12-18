@@ -32,6 +32,7 @@ fetches them like any other dependency.
 ```kotlin
 repositories {
     mavenCentral { content { excludeGroup("com.projectx") } }
+    google { content { excludeGroup("com.projectx") } }
     ivy {
         url = uri("https://github.com/iEasyScript/script-api/releases/download")
         patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
@@ -43,12 +44,15 @@ repositories {
 dependencies {
     compileOnly("com.projectx:projectx-engine-api:1.64.0")
     compileOnly("com.projectx:projectx-core:1.64.0")
+    compileOnly("org.jetbrains.compose.desktop:desktop:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 }
 ```
 
 `compileOnly` is deliberate. The engine already has these classes loaded, so
 bundling them into your script jar would shadow the running engine.
+Keep the Compose line and `google()` even if you draw no panels: the API refers to
+Compose types, and a Java script doesn't compile without them.
 
 Bump the version after each engine update and rebuild: constants are copied into
 your jar at compile time, so an old build keeps old values on a new engine. The

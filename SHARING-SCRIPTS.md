@@ -1,33 +1,40 @@
 # Sharing and selling your scripts
 
-A Project X script is a single `.jar` file. You can give that file to anyone, or
-sell it, and they run it by dropping it into their scripts folder. This guide
-covers how that works, how to build a jar other people can use, and what to know
-before you charge for one.
+A Project X script is a single `.jar` file. There are two ways to get it to other
+people:
 
-Project X itself is free. It does not host, sell or take payment for any
-script, and nothing in it handles licences, refunds or support. Anything you sell
-is between you and your buyer.
+- **The store.** Submit it at [xclient.dev/rs3/developer](https://xclient.dev/rs3/developer).
+  A reviewer reads your source and checks the jar before it goes live. The store
+  takes the payments, gives buyers access and installs the script for them. The
+  submission page shows your share of each sale.
+- **The file itself.** Give or sell the jar directly. Payments, refunds, updates and
+  support are then between you and the other person.
 
-## How a jar gets loaded
+This guide covers building a jar that works on someone else's PC, how the engine
+loads one you hand over, and what to know before you charge for it.
 
-1. The engine looks for `.jar` files in the scripts folder:
-   - Windows: `C:\Users\<name>\.projectx\scripts\`
-   - Linux and macOS: `~/.projectx/scripts/`
+## How a jar you hand over gets loaded
 
-   Only the top level of that folder is read. A jar inside a subfolder is ignored.
+1. The engine looks for `.jar` files in the local scripts folder:
+   - Windows: `C:\Users\<name>\.projectx\scripts\dev\`
+   - Linux: `~/.projectx/scripts/dev/`
+
+   Only the top level of that folder is read. The folder above it, `scripts`,
+   belongs to the store: a jar placed straight in there is ignored.
 2. Inside each jar, every class that extends `Script` (Kotlin) or `JavaScript`
    (Java), is not abstract, and carries `@ScriptDescription` is a script. A class
    that fails to load is skipped on its own, so one broken script does not take
    the rest of the jar down with it.
 3. Jars are read when the engine is injected. If the client is already running,
-   **Reload** in the overlay's Library tab picks up a jar added since.
-4. The script then appears in the overlay's **Store** tab, listed under
-   **Your scripts**. The user clicks **Add** to put it in their **Library**, where
-   they start and configure it.
+   press **Refresh** on the overlay's **Scripts > Local** page to pick up a jar
+   added since.
+4. The script is then listed under **Scripts > Local**, where the user configures
+   and starts it.
 
-That is the whole install: copy the jar in, reload or reinject, add it from the
-Store.
+That is the whole install: copy the jar in, refresh or reinject, start it from Local.
+
+A script with the same class name as one on the store only starts for accounts that
+bought that script, wrote it or are an admin. Give yours its own class name.
 
 ## Building a jar other people can use
 
@@ -36,7 +43,7 @@ which is already set up correctly. Then:
 
 **Build the jar.** Run `./gradlew jar` (`gradlew.bat jar` on Windows). The file
 to hand out is the one in `build/libs/`. `installScripts` also copies it into
-your own scripts folder for testing.
+your own `scripts/dev` folder for testing.
 
 **Keep the API out of it.** The engine and core API jars must stay `compileOnly`,
 as they are in the template. The engine already has those classes loaded; a copy
@@ -53,18 +60,17 @@ scripts bundling different versions of the same library cannot clash.
   `com.yourname.scripts`. Two jars that contain the same class name cannot both
   load it, so a generic package like `com.projectx.script.impl` risks your script
   silently loading someone else's class.
-- Do not start your jar's file name with `official-scripts` or
-  `community-scripts`. The launcher manages jars with those names and replaces or
-  removes them when those channels update, which would delete yours.
+- Give each version its own file name, such as `my-script-1.1.0.jar`, and don't
+  overwrite a jar while the client is running: the engine may still be using it.
 
 **Say which API version you built against.** The API tracks the engine, and a jar
 built against one release is not guaranteed to load against another. Put the
 `projectxApiVersion` you used in your script's description or your release notes,
 and rebuild when the engine moves on.
 
-**Test the exact file you hand out.** Remove your development copy from your
-scripts folder, drop in the jar from `build/libs/`, reload, and add it from the
-Store, the same way a user will.
+**Test the exact file you hand out.** Remove your development copy from
+`scripts/dev`, drop in the jar from `build/libs/`, refresh, and start it from
+**Scripts > Local**, the same way a user will.
 
 ## Before you sell a script
 
@@ -72,8 +78,9 @@ Store, the same way a user will.
 
 A jar is ordinary Java bytecode.
 
-- **Copying:** anyone who has the file can pass it on. Nothing in Project X ties a
-  jar to the person who bought it.
+- **Copying:** anyone who has the file can pass it on. Nothing ties a jar
+  you hand over yourself to the person who bought it. The store checks that an
+  account has a script before it starts.
 - **Reading:** free tools turn a jar back into readable source in minutes.
 - **Licence checks:** any check you add is your own code, and whoever has the jar
   can find it and remove it.
@@ -124,19 +131,18 @@ anything that is not the script.
 
 ### Keep the business side clear
 
-Project X does not take payments, verify buyers, issue refunds or resolve
-disputes. Say plainly what a buyer gets, which API version it is built for, and
+If you sell a jar yourself instead of through the store, Project X does not take the
+payment, verify the buyer, issue refunds or resolve disputes. Say plainly what a buyer gets, which API version it is built for, and
 how you handle updates and support.
 
 ## For people installing a jar someone gave them
 
 - **Trust:** only install jars from people you trust. A script can do anything
   the game client can on your PC.
-- **Install:** put the `.jar` directly in `.projectx\scripts\`, not in a
-  subfolder.
-- **Find it:** reinject, or click **Reload** in the Library tab. Open the Store,
-  find it under **Your scripts**, and click **Add**.
-- **If it doesn't appear:** check the jar is in the top-level folder. If it still
+- **Install:** put the `.jar` in `.projectx\scripts\dev\`, not in a folder inside it.
+- **Find it:** reinject, or press **Refresh** on the overlay's **Scripts > Local**
+  page. The script is listed there.
+- **If it doesn't appear:** check the jar is in `scripts\dev`, not in `scripts`. If it still
   isn't listed, it may have been built for a different engine version; ask its
   developer for a rebuild.
-- **Remove it:** delete the jar, then reload or reinject.
+- **Remove it:** delete the jar, then refresh or reinject.

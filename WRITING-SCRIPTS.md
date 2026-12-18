@@ -60,6 +60,7 @@ plugins {
 
 repositories {
     mavenCentral { content { excludeGroup("com.projectx") } }
+    google { content { excludeGroup("com.projectx") } }
     ivy {
         url = uri("https://github.com/iEasyScript/script-api/releases/download")
         patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
@@ -72,12 +73,15 @@ dependencies {
     val projectxApi = providers.gradleProperty("projectxApiVersion").get()
     compileOnly("com.projectx:projectx-engine-api:$projectxApi")
     compileOnly("com.projectx:projectx-core:$projectxApi")
+    compileOnly("org.jetbrains.compose.desktop:desktop:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 }
 ```
 
 `compileOnly` matters. The engine already has these classes loaded, so bundling
 them into your jar would shadow the running engine and break in confusing ways.
+Keep the Compose line and `google()` even if you draw no panels: the API refers to
+Compose types, and a Java script doesn't compile without them.
 
 A hand-written build like this one pins a version, so bump `projectxApiVersion`
 after each engine update. Constants such as interface component ids are copied
@@ -92,6 +96,9 @@ The jars hold signatures only, so ctrl+click shows a call's declaration. What it
 
 Both languages use the same `@ScriptDescription` annotation. That annotation is
 how the engine discovers your script, so it is not optional.
+
+The examples leave out their imports. The first needs `import com.projectx.script.*` and
+`import com.projectx.script.api.*`.
 
 ### Kotlin
 
@@ -140,7 +147,8 @@ public class ExampleJavaWoodcutter extends JavaScript {
 }
 ```
 
-Import the API as static methods: `import static com.projectx.script.api.APIKt.*;`
+Import the script types with `import com.projectx.script.*;`, and the API as static
+methods with `import static com.projectx.script.api.APIKt.*;`
 For overlays, also `import static com.projectx.ui.backend.dsl.Overlay.*;` (see
 [Show an overlay](#6-show-an-overlay)).
 

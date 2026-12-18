@@ -29,5 +29,10 @@ every signature as you would call it from your language.
 | `com.projectx.ui.backend.dsl` | The overlay DSL |
 | `com.projectx.ui.compose` | Compose panels for a script's overlay |
 | `com.projectx.util` | Helpers: rectangular `Area`, gaussian timing, number formatting |
+| `com.projectx.game.input` | `Key`, the keys a script can press |
+| `world.gregs.voidps.type` | `Tile`, `Area`, `Direction` and other coordinates |
+| `world.gregs.voidps.gameval` | `Gameval`: looking ids up by their Jagex names |
+| `world.gregs.voidps.cache` | `Cache`: item, NPC, object and other definitions |
+| `org.projectx.core.game` | `Skill`, `Perk`, and combat's `Ability` and `Effect` |
 
 Press **/** or use the search box at the top to find any class, function or property.
