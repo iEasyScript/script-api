@@ -828,6 +828,54 @@ Prefer the API's helper where there is one (`makeX`, `setBankWithdrawNotes`,
 (`crafter/` in [script-template](https://github.com/iEasyScript/script-template))
 is a complete script built on these steps, in Kotlin and in Java.
 
+#### Reading everything a window shows
+
+To read a window without knowing its components, go through all of them. Lists
+and grids keep their rows in slots that the game adds while the window is open, so
+look in those too:
+
+```kotlin
+fun windowText(interfaceId: Int): List<String> {
+    val window = interfaces[interfaceId] ?: return emptyList()
+    val lines = mutableListOf<String>()
+    for (componentId in 0 until window.size) {
+        val component = window[componentId] ?: continue
+        if (component.text.isNotBlank()) lines += "$componentId: ${component.text}"
+        val slots = component.dynamicCreatedChildren.ifEmpty { component.createdChildren }
+        slots.filter { it.text.isNotBlank() }.forEach { lines += "$componentId[${it.slotId}]: ${it.text}" }
+    }
+    return lines
+}
+```
+
+```java
+List<String> windowText(int interfaceId) {
+    List<String> lines = new ArrayList<>();
+    InterfaceParent window = getInterfaces().get(interfaceId);
+    if (window == null) return lines;
+    for (int componentId = 0; componentId < window.getSize(); componentId++) {
+        InterfaceComponent component = window.get(componentId);
+        if (component == null) continue;
+        if (!component.getText().isBlank()) lines.add(componentId + ": " + component.getText());
+        List<InterfaceComponent> slots = component.getDynamicCreatedChildren();
+        if (slots.isEmpty()) slots = component.getCreatedChildren();
+        for (InterfaceComponent slot : slots) {
+            if (!slot.getText().isBlank()) lines.add(componentId + "[" + slot.getSlotId() + "]: " + slot.getText());
+        }
+    }
+    return lines;
+}
+```
+
+- `interfaces[id]` is null unless the window is open. `interfaces.getRaw(id)` also
+  returns one that is loaded but hidden.
+- To see which windows are open, test every id:
+  `(0 until interfaces.size.toInt()).filter { interfaces.isOpen(it) }`.
+- Some of the text may not be drawn. Check `component.onScreen` to keep only what is.
+- Text can carry the game's markup, such as `<col=ffffff>` and `<br>`.
+- A large window has hundreds of components. Read it once when it opens or changes,
+  not on every pass, and use the single component you need after that.
+
 ### Opening a bank
 
 `openNearestBank(bankPin)` opens the bank you can reach: a chest or booth you can
@@ -1001,6 +1049,28 @@ if (Boolean.FALSE.equals(isTileBlocked(x, y, plane))) walkToTile(x, y, plane, fa
 
 It doesn't say whether you can walk there. The map is refreshed about once a
 game tick, so check again just before you move.
+
+`hasLineOfSight` says whether a projectile has a clear path between two tiles,
+so a ranged or magic script can tell "in range" from "in range behind a pillar".
+The sizes are how many tiles wide each end is: 1 for a player, the NPC's own
+size for an NPC. Fences and other things you can shoot over don't count.
+
+```kotlin
+import com.projectx.pathfinder.hasLineOfSight
+
+val canHit = hasLineOfSight(localPlayer.tile, 1, npc.tile, npc.getDef().size)
+```
+
+```java
+import com.projectx.pathfinder.RouteFinderKt;
+
+Player me = getLocalPlayer();
+boolean canHit = RouteFinderKt.hasLineOfSight(me.getTileX(), me.getTileY(), me.getPlane(), 1,
+    npc.getTileX(), npc.getTileY(), npc.getDef().getSize());
+```
+
+It is false across planes and where the map isn't loaded. Inside an instance it
+knows the arena as it was built, but not objects that appear or disappear later.
 
 `tileFlags(x, y, plane)` (or `tileFlags(tile)` in Kotlin) is the map's settings
 byte for a tile: 0x1 clipped, 0x2 objects lowered, 0x4 under a roof, 0x8 forced
