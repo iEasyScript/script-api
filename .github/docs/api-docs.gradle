@@ -38,11 +38,6 @@ dokka {
             suppress.set(true)
         }
         suppressedFiles.from(hidden)
-        sourceLink {
-            localDirectory.set(sourceRoot)
-            remoteUrl("https://github.com/iEasyScript/engine/blob/${engineTag}/client-plugin-engine/src/main/kotlin")
-            remoteLineSuffix.set('#L')
-        }
     }
     pluginsConfiguration.html {
         customStyleSheets.from(new File(docsDir, 'theme.css'), new File(docsDir, 'language-toggle.js'))

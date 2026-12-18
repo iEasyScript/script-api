@@ -9,10 +9,6 @@ Project X itself is free. It does not host, sell or take payment for any
 script, and nothing in it handles licences, refunds or support. Anything you sell
 is between you and your buyer.
 
-If you would rather share than sell, the easiest route is a pull request against
-[community-scripts](https://github.com/iEasyScript/community-scripts): everyone
-with the launcher gets it without handling files.
-
 ## How a jar gets loaded
 
 1. The engine looks for `.jar` files in the scripts folder:

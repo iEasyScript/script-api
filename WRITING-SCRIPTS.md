@@ -2,7 +2,7 @@
 
 Scripts can be written in **Kotlin or Java**. This guide covers both, from an
 empty folder to a script running in the client. Everything compiles against the
-published API — no engine source needed.
+published API, so you never need the engine itself.
 
 If you are choosing: Kotlin gives you the API directly and reads more cleanly.
 Java is fully supported through a small base class that keeps it safe. Nothing
@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.63.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.64.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -62,14 +62,8 @@ repositories {
     mavenCentral { content { excludeGroup("com.projectx") } }
     ivy {
         url = uri("https://github.com/iEasyScript/script-api/releases/download")
-        patternLayout {
-            ivy("v[revision]/ivy-[module]-[revision].xml")
-            artifact("v[revision]/[artifact]-[revision](-[classifier]).[ext]")
-        }
-        metadataSources {
-            ivyDescriptor()
-            artifact()
-        }
+        patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+        metadataSources { artifact() }
         content { includeGroup("com.projectx") }
     }
 }
@@ -91,8 +85,8 @@ into your jar when it compiles, so a script built against an old API keeps the o
 values even on a new engine. The template's `build.gradle.kts` shows how to follow
 the newest release instead.
 
-The `ivy(...)` line pulls in the API's sources as well as its jars, so ctrl+click
-on any API call opens the Kotlin behind it rather than decompiled bytecode.
+The jars hold signatures only, so ctrl+click shows a call's declaration. What it does is in the
+[API reference](https://ieasyscript.github.io/script-api/).
 
 ## 2. Write a script
 
@@ -2644,18 +2638,14 @@ While iterating, rebuild and hot-reload rather than restarting the client.
 
 ## 8. Distributing
 
-Your jar is yours. The API is published so you can build against it without the
-engine source, and nothing requires you to open-source what you write or to
-contribute it back.
+Your jar is yours. Building against the API asks nothing of you in return: you don't have
+to open-source what you write or contribute it back.
 
 Two practical notes. Scripts are compiled JVM bytecode, so a jar is
 decompilable — treat obfuscation as a speed bump, not protection. And the API
 tracks the engine build, so a jar built against one release is not guaranteed to
 load against another. Say which engine version yours targets, and rebuild when
 it moves.
-
-If you would rather share than sell, open a pull request against
-[community-scripts](https://github.com/iEasyScript/community-scripts).
 
 [SHARING-SCRIPTS.md](SHARING-SCRIPTS.md) covers handing out or selling a jar in
 full: how the engine loads it, building a jar that works on someone else's PC,

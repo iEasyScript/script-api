@@ -45,6 +45,8 @@ jobs:
         with:
           repository: iEasyScript/engine
           ref: ${{ steps.release.outputs.engine }}
+          # The engine repository is private; this is a read-only deploy key for it.
+          ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
           path: engine
           submodules: false
       - uses: actions/setup-java@v4
