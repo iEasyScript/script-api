@@ -94,6 +94,5 @@ sell scripts.
 
 Releases up to 1.63.0 contain the engine itself, which derived from
 [project-undercut/engine](https://gitlab.com/project-undercut/engine). They are licensed under the
-**GNU General Public License, version 3**, and the full text is in [`LICENSE`](LICENSE). Their source is at
-<https://github.com/iEasyScript/engine> and <https://github.com/iEasyScript/reclass-data>, at the engine tag each
-release names.
+**GNU General Public License, version 3**, and the full text is in [`LICENSE`](LICENSE). Their source is free for
+anyone who asks: tell us the version on [Discord](https://discord.gg/UUwfkXFcub).
