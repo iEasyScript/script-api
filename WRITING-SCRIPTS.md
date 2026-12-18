@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.62.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.63.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -996,6 +996,22 @@ in Java.
 In a state machine, walk from the state's loop and let `checkNext` move on
 once you have arrived. A traversal has no web walk step: its steps are the
 short, hand-placed ones (`path`, `walkExact`, `interactObj`, ...).
+
+Some gaps only let the player through when the walk starts on one exact tile,
+such as the Wilderness guard gates. `walkThrough(origin, destination, reached)`
+walks onto `origin`, waits for the player to stop there, then clicks straight to
+`destination`, and is done once `reached` holds. When a dialogue answer is what
+moves the player, follow it with `awaitArrival(arrived, timeoutMs, what)`: it
+clicks nothing until `arrived` holds, and asks for a new route if that takes
+longer than `timeoutMs`. The web walker already does both at the gates it knows.
+
+```kotlin
+walkThrough(Tile.of(3353, 3872, 0), Tile.of(3351, 3872, 0)) { throughTheGate() }
+```
+
+```java
+b.walkThrough(3353, 3872, 3351, 3872, 0, () -> throughTheGate());
+```
 
 ```kotlin
 override suspend fun MyScript.stateLoop() {
@@ -2613,7 +2629,8 @@ discovered the same way. Start the engine, or click **Reload** in the overlay,
 then open **Scripts > Local**: your scripts are listed there, apart from the
 Library and the Store, which only hold what the store installs. A local build of
 a script that is also on the store shows separately and never replaces the
-store's copy. It still runs only once your account has the script on the store.
+store's copy. It still runs only once your account has the script on the store:
+bought, written by you, or as an admin. A free trial does not count.
 
 Over MCP, `start_script` takes `"Name (local)"` or `"Name (store)"` to pick a
 copy; a bare name prefers your local build.

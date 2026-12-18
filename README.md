@@ -46,8 +46,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.projectx:projectx-engine-api:1.62.0")
-    compileOnly("com.projectx:projectx-core:1.62.0")
+    compileOnly("com.projectx:projectx-engine-api:1.63.0")
+    compileOnly("com.projectx:projectx-core:1.63.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 }
 ```
@@ -75,7 +75,7 @@ reload Gradle once after switching - the old resolution is cached.
 Build with JDK 25 and Kotlin 2.4.0 to match the engine, and edit in IntelliJ IDEA 2026.1 or newer: older IDEs cannot read Kotlin 2.4 classes and show every API import as unresolved. Java scripts extend
 `JavaScript` rather than `Script`; the guide explains why.
 
-Put the scripts you build in `~/.projectx/scripts/dev/`. The engine lists them in the overlay under **Scripts > Local**, apart from everything the store installs in `~/.projectx/scripts/`.
+Put the scripts you build in `~/.projectx/scripts/dev/`. The engine lists them in the overlay under **Scripts > Local**, apart from everything the store installs in `~/.projectx/scripts/`. A jar placed straight in `~/.projectx/scripts/` is ignored. A build with the same class name as a script on the store only starts for accounts that bought that script, wrote it or are an admin, so give your own script its own class name.
 
 ## Where to start
 
