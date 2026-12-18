@@ -42,8 +42,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.projectx:projectx-engine-api:1.64.0")
-    compileOnly("com.projectx:projectx-core:1.64.0")
+    compileOnly("com.projectx:projectx-engine-api:1.65.0")
+    compileOnly("com.projectx:projectx-core:1.65.0")
     compileOnly("org.jetbrains.compose.desktop:desktop:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 }

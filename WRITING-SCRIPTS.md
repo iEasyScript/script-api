@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.64.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.65.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -983,6 +983,24 @@ answers as above, and `lastTeleportAt` is when the last teleport landed.
 of a door, fence or gate, closes that side of a tile, whatever stands next to
 it. It reads the live map, falling back to cache collision, and answers false
 for a diagonal.
+
+`isTileBlocked(x, y, plane)` (or `isTileBlocked(tile)` in Kotlin) says whether
+something fills a tile: a solid object, blocked floor or a blocking floor
+decoration. It reads the live map, so objects that appear or disappear count,
+and it works inside instances, where `LocalNav.walkable` answers false for every
+tile. It returns null when the tile isn't loaded, so a dodge can tell "open"
+from "don't know". Walls on a tile's edges don't count; `hasWall` answers those.
+
+```kotlin
+val safe = candidateTiles.firstOrNull { isTileBlocked(it) == false }
+```
+
+```java
+if (Boolean.FALSE.equals(isTileBlocked(x, y, plane))) walkToTile(x, y, plane, false);
+```
+
+It doesn't say whether you can walk there. The map is refreshed about once a
+game tick, so check again just before you move.
 
 `tileFlags(x, y, plane)` (or `tileFlags(tile)` in Kotlin) is the map's settings
 byte for a tile: 0x1 clipped, 0x2 objects lowered, 0x4 under a roof, 0x8 forced
