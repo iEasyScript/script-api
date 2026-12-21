@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.65.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.66.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -782,6 +782,7 @@ component, var, NPC or object you point at.
 | `Gameval.requireId(Gameval.VAR_PLAYER, name)` | the same with `INSTANCE` | A player var, read with `varps.getVar(id)` |
 | `Gameval.requireId(Gameval.VARBIT, name)` | the same with `INSTANCE` | A player varbit, read with `varps.getVarBit(id)` |
 | `Gameval.requireId(Gameval.VAR_CLIENT, name)` | the same with `INSTANCE` | A client var, read with `varcs.getVar(id)` |
+| `Cache.npcVarbit(name)` | the same, static | A varbit on an NPC, read with `npc.getVarBit(name)`; null when there is none |
 | `Gameval.requireId(Gameval.OBJ, name)`, `NPC`, `LOC`, `SEQ` | the same with `INSTANCE` | An item, NPC, object or animation id |
 | `Gameval.varpLabel(id)`, `componentLabel(i, c)`, ... | the same with `INSTANCE` | A readable "name (id)" for logs |
 
@@ -2000,6 +2001,30 @@ for (icon in activityBuffBarIcons()) log("boss buff ${icon.graphicId}: ${icon.te
 
 ```java
 for (BarIcon icon : BuffBarsKt.activityBuffBarIcons()) LoggingKt.log(this, "boss buff " + icon.getGraphicId() + ": " + icon.getText());
+```
+
+**A boss's own vars.** The game keeps vars on NPCs too, and many bosses hold their
+current mechanic, phase and timers there, often seconds before the animation that
+shows it. `Cache` is in `world.gregs.voidps.cache`:
+
+| Call | What it gives you |
+|---|---|
+| `npc.getVarBit("name")` | The NPC varbit with that gameval name; throws when there is none |
+| `npc.getVarBit(id)` / `npc.getVar(id)` | The same by id, and a whole var |
+| `Cache.npcVarbit("name")` | The varbit itself, or null when there is none |
+
+A var the game has not set on that NPC reads 0. Names can lag behind a game
+update, so check `Cache.npcVarbit` first when the script can manage without:
+
+```kotlin
+val mechanic = Cache.npcVarbit("egwd_wen_boss_current_active_mechanic")
+val next = if (mechanic == null) 0 else combatTarget?.getVarBit(mechanic.id) ?: 0
+```
+
+```java
+VarBitType mechanic = Cache.npcVarbit("egwd_wen_boss_current_active_mechanic");
+NPC boss = getCombatTarget();
+int next = mechanic == null || boss == null ? 0 : boss.getVarBit(mechanic.getId());
 ```
 
 **Rotations.** Build a rotation as a list of steps and let a `RotationManager`
