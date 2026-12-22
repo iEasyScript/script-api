@@ -116,7 +116,7 @@ A ProGuard starting point:
 }
 -dontwarn com.projectx.**
 -dontwarn org.projectx.**
--dontwarn world.gregs.**
+-dontwarn world.projectx.**
 ```
 
 Run the obfuscated jar through the testing step above before you ship it.

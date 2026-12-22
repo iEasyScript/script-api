@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.66.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.67.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -100,6 +100,23 @@ after each engine update. Constants such as interface component ids are copied
 into your jar when it compiles, so a script built against an old API keeps the old
 values even on a new engine. The template's `build.gradle.kts` shows how to follow
 the newest release instead.
+
+### Moving from `world.gregs.voidps` to `world.projectx`
+
+Since API 1.67.0 the shared types (`Tile`, `Direction`, `Area`, `Gameval`, `Cache`, `Route` and the item, NPC and
+object definitions) live in `world.projectx`. Only the package changed:
+
+```kotlin
+import world.gregs.voidps.type.Tile   // before
+import world.projectx.type.Tile       // now
+```
+
+- **Scripts you already built keep working.** The engine updates the old names as it loads them.
+- **Kotlin:** the old imports still compile, with a warning. In IntelliJ press Alt+Enter on one and choose
+  *Replace with*, or replace `world.gregs.voidps` with `world.projectx` across the project.
+- **Java:** change the imports before you build against 1.67.0. Java has no aliases, so apart from `Gameval` the
+  old names no longer compile.
+- A script built against 1.67.0 with either name needs engine 2.2.0 or newer.
 
 The jars hold signatures only, so ctrl+click shows a call's declaration. What it does is in the
 [API reference](https://ieasyscript.github.io/script-api/).
@@ -786,7 +803,7 @@ component, var, NPC or object you point at.
 | `Gameval.requireId(Gameval.OBJ, name)`, `NPC`, `LOC`, `SEQ` | the same with `INSTANCE` | An item, NPC, object or animation id |
 | `Gameval.varpLabel(id)`, `componentLabel(i, c)`, ... | the same with `INSTANCE` | A readable "name (id)" for logs |
 
-`Gameval` is in `world.gregs.voidps.gameval`. Reading an interface then follows
+`Gameval` is in `world.projectx.gameval`. Reading an interface then follows
 the same four steps whatever it is:
 
 1. Is it open: `interfaces.isOpen(interfaceId)`, or `isComponentOnScreen(i, c)` for
@@ -1075,7 +1092,7 @@ knows the arena as it was built, but not objects that appear or disappear later.
 
 `tileFlags(x, y, plane)` (or `tileFlags(tile)` in Kotlin) is the map's settings
 byte for a tile: 0x1 clipped, 0x2 objects lowered, 0x4 under a roof, 0x8 forced
-to the bottom floor, 0x10 roof; `RenderFlag` in `world.gregs.voidps.map` names
+to the bottom floor, 0x10 roof; `RenderFlag` in `world.projectx.map` names
 them. Inside an instance it reads the map square the instance was built from,
 turned the way the instance places it, so a script can skip tiles a boss arena
 marks the same way it would in the open world:
@@ -1723,7 +1740,7 @@ public void onEvent(Event event) {
 ```
 
 The game cache's own definitions are public too, through `Cache` in
-`world.gregs.voidps.cache`:
+`world.projectx.cache`:
 
 ```kotlin
 val name = Cache.obj(4151)?.name              // an item's name
@@ -2005,7 +2022,7 @@ for (BarIcon icon : BuffBarsKt.activityBuffBarIcons()) LoggingKt.log(this, "boss
 
 **A boss's own vars.** The game keeps vars on NPCs too, and many bosses hold their
 current mechanic, phase and timers there, often seconds before the animation that
-shows it. `Cache` is in `world.gregs.voidps.cache`:
+shows it. `Cache` is in `world.projectx.cache`:
 
 | Call | What it gives you |
 |---|---|

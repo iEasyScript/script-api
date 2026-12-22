@@ -13,9 +13,9 @@ def partialPackages = ['com/projectx/ui': ['Setting.kt'], 'com/projectx/ui/compo
     'com/projectx/game/input': ['Key.kt'], 'com/projectx/game/nxt/interfaces': ['InterfaceComponent.kt'],
     'com/projectx/game/invention': ['InventionXpTracker.kt']]
 // The shared types scripts use, which live in the engine's core module.
-def corePackages = ['world/gregs/voidps/type': ['Tile.kt', 'Direction.kt', 'Distance.kt', 'Delta.kt', 'Zone.kt', 'Area.kt', 'Coordinate3D.kt'],
-    'world/gregs/voidps/type/area': ['Cuboid.kt', 'Rectangle.kt'], 'world/gregs/voidps/gameval': ['Gameval.kt'],
-    'world/gregs/voidps/cache': ['Cache.kt'], 'world/gregs/voidps/path': ['Route.kt'], 'world/gregs/voidps/map': ['ObjectShape.kt'],
+def corePackages = ['world/projectx/type': ['Tile.kt', 'Direction.kt', 'Distance.kt', 'Delta.kt', 'Zone.kt', 'Area.kt', 'Coordinate3D.kt'],
+    'world/projectx/type/area': ['Cuboid.kt', 'Rectangle.kt'], 'world/projectx/gameval': ['Gameval.kt'],
+    'world/projectx/cache': ['Cache.kt'], 'world/projectx/path': ['Route.kt'], 'world/projectx/map': ['ObjectShape.kt'],
     'org/projectx/core/game/skill': ['Skill.kt'], 'org/projectx/core/game/invention': ['Perk.kt'],
     'org/projectx/core/game/combat': ['Ability.kt', 'AbilityRegistry.kt', 'AbilityType.kt', 'AdrenalineType.kt', 'CombatIds.kt', 'Effect.kt',
         'EffectRegistry.kt', 'EffectType.kt']]
