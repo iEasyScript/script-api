@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.67.0 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.68.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -1380,6 +1380,25 @@ or the open book, and returns true once you have landed. From Java:
 `castSpell(TeleportSpell.CAMELOT, destinationArea)` does the same as a node.
 For a spell with more than one destination, name the Magic book op:
 `castTeleportSpell(TeleportSpell.VARROCK, "Grand Exchange")`.
+
+#### Teleport items that land late
+
+Some teleport items are used up at once and land seconds later, with no
+animation in between: a Dorgesh-Kaan sphere takes about 6.6 seconds. The web
+walker and the `clickItem` traversal step wait for the landing instead of using
+a second one. If your script clicks or plans a new route while one of those is
+running, check `ItemNode.itemTeleportPending()` first. It is true from the
+moment the item is used up until you land, and gives up after 9 seconds. It
+only watches backpack items the web walker or a traversal clicked, not ones
+your script clicks itself.
+
+```kotlin
+if (ItemNode.itemTeleportPending()) return delay(150, 50)
+```
+
+```java
+if (ItemNode.itemTeleportPending()) return Wait.ms(150);
+```
 
 `Lodestone.X.isUnlocked()` tells you whether a lodestone is unlocked, and
 `useLodestone(Lodestone.X)` teleports to one yourself. `lodestoneTeleport(Lodestone.X)`

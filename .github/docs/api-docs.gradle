@@ -9,6 +9,7 @@ def apiPackages = /com\.projectx\.(script|webwalker|game\.interfaces|game\.nxt\.
 def partialPackages = ['com/projectx/ui': ['Setting.kt'], 'com/projectx/ui/compose': ['OverlayInput.kt'],
     'com/projectx/pathfinder': ['WalkMap.kt', 'RouteFinder.kt', 'WorldCollision.kt'],
     'com/projectx/traversal': ['MasterFarmerHat.kt', 'TraversalBuilder.kt', 'JavaTraversal.kt'],
+    'com/projectx/traversal/nodes': ['ItemNode.kt'],
     'com/projectx/traversal/local': ['LocalNav.kt'], 'com/projectx/util': ['Area.kt', 'Utils.kt'],
     'com/projectx/game/input': ['Key.kt'], 'com/projectx/game/nxt/interfaces': ['InterfaceComponent.kt'],
     'com/projectx/game/invention': ['InventionXpTracker.kt']]
