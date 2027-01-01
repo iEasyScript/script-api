@@ -42,7 +42,7 @@ the JetBrains Toolbox or Help → Check for Updates.
 my-scripts/
 ├── build.gradle.kts
 ├── settings.gradle.kts
-├── gradle.properties      <- projectxApiVersion=1.68.1 (the template says latest)
+├── gradle.properties      <- projectxApiVersion=1.69.0 (the template says latest)
 ├── src/main/kotlin/...    <- Kotlin scripts
 └── src/main/java/...      <- Java scripts
 ```
@@ -659,6 +659,7 @@ public Wait onLoop() {
 | `bobStore`, `bobWithdraw` (pairs) | `Wait.bobStoreById` / `bobStoreByName`, `Wait.bobWithdrawById` / `bobWithdrawByName` (a `Map` of amounts) |
 | `joinInstance`, `confirmInstanceDialogue`, `startOrRejoinInstance` | `Wait.` + the same names |
 | `typeText`, `pressKey`, `performEmote` | `Wait.` + the same names |
+| `Camera.faceCameraNorth`, `Camera.rotateCameraTo`, `Camera.tiltCameraTo`, `Camera.turnCameraTo`, `Camera.zoomCameraTo`, `Camera.zoomCameraIn`, `Camera.zoomCameraOut` | `Wait.` + the same names, e.g. `Wait.rotateCameraTo(90, ok -> ...)`; `Wait.turnCameraTo(x, y)` for a tile |
 | `solvePuzzleBox`, `solvePuzzleBox(stopWhen)`, `solvePuzzleBoxResult`, `closePuzzleBox`, `takeFromClueCarrier` | `Wait.` + the same names; `Wait.solvePuzzleBox(stopWhen, ok -> ...)` takes a `BooleanSupplier` |
 | `enterBankPin`, `openNearestBank`, `loadLastPresetNearestBank` | `Wait.` + the same names |
 | `viewAllBankTabs`, `withdrawBankAmount`, `depositBankAmount`, `equipBankItem`, `loadBankPresetPaged`, `saveBankPreset` | `Wait.` + the same names (by item id or name) |
@@ -1533,6 +1534,54 @@ anything otherwise.
 
 `clickKey` is unchanged: it sends a bare key-down and key-up with no character,
 which is right for keybinds but types nothing into a text field.
+
+### The camera
+
+`Camera` tells you which way the camera looks, turns it and zooms it. Directions
+are degrees clockwise from north: 0 north, 90 east, 180 south, 270 west.
+
+| Call | What it does |
+|---|---|
+| `Camera.yaw` | The direction the camera looks, 0 to 359. Null when logged out |
+| `Camera.pitch` | How far it looks down: 0 is level, 90 is straight down. Null when logged out |
+| `Camera.distance` | How far it is from the player, in tiles: smaller is closer in. Null when logged out |
+| `Camera.isCameraFacing(degrees, tolerance)` | Whether it looks that way already |
+| `Camera.faceCameraNorth()` | Turns it to look north |
+| `Camera.rotateCameraTo(degrees)` | Turns it to a direction, the shorter way round |
+| `Camera.tiltCameraTo(degrees)` | Tilts it up or down |
+| `Camera.turnCameraTo(tile)`, `Camera.turnCameraTo(entity)` | Turns it to look from the player towards a tile, NPC, player or object |
+| `Camera.zoomCameraTo(tiles)` | Zooms in or out until it is that many tiles from the player |
+| `Camera.zoomCameraIn(notches)`, `Camera.zoomCameraOut(notches)` | Zooms by notches of the mouse wheel, 5 unless you say |
+
+The calls that turn or tilt it hold an arrow key like a player does, wait until
+the camera has stopped, and return true if it ended within `tolerance` degrees
+(8 unless you pass your own). They return false when it could not get there, for
+example past the game's tilt limit. The key is always let go, even if the script
+is stopped half-way.
+
+The calls that zoom it turn the mouse wheel over the middle of the game view. A
+notch is a little under half a tile. `zoomCameraTo` returns true if it ended
+within `tolerance` tiles (1 unless you pass your own). It returns false when it
+could not get there: past the game's own limits (about 3 and 30 tiles when we
+tried it), or with a window over the middle of the view, which takes the wheel
+for itself. `zoomCameraIn` and `zoomCameraOut` return false when the camera did
+not move.
+
+```kotlin
+Camera.faceCameraNorth()
+Camera.tiltCameraTo(60)
+Camera.zoomCameraTo(20)
+val boss = findClosestNPC("Raksha")
+if (boss != null) Camera.turnCameraTo(boss)
+```
+
+```java
+if (!Camera.isCameraFacing(0)) return Wait.faceCameraNorth();
+return Wait.zoomCameraTo(20, ok -> System.out.println("Zoomed: " + ok));
+```
+
+In Java the readings are `Camera.getYaw()`, `Camera.getPitch()` and
+`Camera.getDistance()`.
 
 ### The clipboard
 
